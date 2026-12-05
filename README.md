@@ -1,6 +1,12 @@
 # bangso.
 
-PWA prestasi TikTok @bangsoreview: angka mingguan, trend, kandungan, TikTok Shop dan senarai semua posting.
+PWA affiliate TikTok @bangsoreview. Tiga soalan setiap minggu:
+
+1. **Minggu ni** dapat berapa (komisen + rewards), berapa video dipost, RM setiap video, dan rekod prestasi akaun setiap minggu.
+2. **Buat** apa seterusnya: produk yang jual dengan video masih sikit, video yang patut diulang angle, kategori yang patut dihentikan.
+3. **Produk** mana yang betul-betul bayar sepanjang masa.
+
+Tab **Analisis** simpan analisis views, kategori, gaya, penonton dan TikTok Shop untuk strategi bulanan.
 
 Repo ni simpan kod sahaja. Angka disimpan dalam Google Sheet **Bangso TikTok DB**.
 
@@ -15,13 +21,17 @@ Setiap tab jadi satu senarai dalam app. Baris 1 ialah nama lajur.
 
 | Tab | Isi |
 |---|---|
-| mingguan | Satu baris setiap minggu: views, likes, komen, share, profile views, rewards, followers, GMV, item, impression, klik, komisen, pembeli |
+| mingguan | Satu baris setiap minggu: views, likes, komen, share, profile views, rewards, followers, GMV, item, impression, klik, komisen, pembeli, **video_dipost** |
 | akaun | Angka TikTok Studio untuk 7, 28 dan 365 hari |
 | ringkasan | Followers, penonton unik dan baru 28 hari, negara penonton |
 | shop | TikTok Shop 7 hari terkini |
 | produk, video_gmv | Produk dan video GMV teratas 7 hari |
 | trafik, demografi, top_followers | Sumber trafik, jantina dan umur, video yang bawa followers |
 | posts | Semua posting di grid profil: tajuk cover, views, kategori, zaman, gaya |
+| produk_mingguan | **Tambah, jangan timpa.** Satu baris setiap produk setiap minggu: `minggu_akhir`, `produk`, `gmv_rm`, `unit` |
+| video_mingguan | **Tambah, jangan timpa.** Satu baris setiap video GMV setiap minggu: `minggu_akhir`, `video`, `produk`, `gmv_rm`, `views` |
+| produk_info | Satu baris setiap produk: `produk` (nama sama macam produk_mingguan), `kategori`, `kata_kunci` (dipisah `\|`, dipadan dengan tajuk cover untuk kira bilangan video) |
+| tetapan | `kunci`, `nilai`: `sasaran_video_seminggu` |
 | nota | Kesimpulan dan langkah seterusnya di skrin Ringkasan: `bahagian` (kesimpulan / langkah), `urutan`, `teks`, `tarikh` |
 
 ### Peraturan zaman dan kategori
@@ -34,6 +44,17 @@ Setiap tab jadi satu senarai dalam app. Baris 1 ialah nama lajur.
 `teks` boleh guna `**tebal**` dan token yang diganti dengan angka terkini: `{baru}`, `{carian}`, `{ringkas.<lajur>}`, `{ring.<lajur>}` (tab ringkasan), `{kat10.<KATEGORI>}`, `{median.<KATEGORI>}`, `{gaya.<KOD>.<KATEGORI>}`. Token yang tak dikenali jadi `—`. Ayat yang bukan angka (cth. nama video dalam 10 teratas) tak dikemas kini sendiri: kemas kini baris dan `tarikh` bila analisis berubah.
 
 Data dikemas kini setiap Isnin oleh tugas berjadual Claude yang membaca TikTok Studio dan TikTok Shop melalui iPhone Mirroring.
+
+### Kontrak tugas Isnin
+
+1. `mingguan`: tambah satu baris minggu baru, termasuk `video_dipost` (bilangan posting baru di grid sejak minggu lepas).
+2. `akaun`, `ringkasan`, `shop`, `produk`, `video_gmv`, `trafik`, `demografi`, `top_followers`: timpa dengan gambaran terkini.
+3. `produk_mingguan` dan `video_mingguan`: **tambah** baris minggu baru (salin dari senarai produk dan video GMV 7 hari). Jangan padam minggu lama.
+4. `produk_info`: untuk setiap produk baru dalam produk_mingguan, tambah satu baris dengan kategori dan kata kunci yang padan dengan tajuk cover video produk tu.
+5. `posts`: tambah posting baru di atas (urutan_grid 1 = terbaru, anjakkan yang lain), isi `kategori`, `zaman` dan `gaya`.
+6. Jangan ubah `nota` atau `tetapan` kecuali diminta.
+
+Komisen ikut produk tak direkod; tab Produk tunjuk anggaran (GMV x kadar komisen keseluruhan). Senarai produk dan video GMV ialah senarai teratas TikTok Shop sahaja, jadi "tiada dalam produk teratas" tak sama dengan jualan sifar.
 
 ## Fail
 

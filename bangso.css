@@ -130,3 +130,10 @@ body.private .segbar i span { filter: blur(5px); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
 .brand-mark, .side-logo .brand-mark { background: var(--brand-fill); color: var(--white); font-size: 17px; font-weight: 800; }
 .segbar i span[hidden] { display: none; }
+
+/* affiliate views */
+.kpi-value small { font-size: .6em; font-weight: 600; opacity: .7; }
+.hero h2.money { font-size: clamp(28px, 9vw, 40px); }
+.tbl .sub { font-size: 11.5px; color: var(--muted); }
+.row.stop .row-amt { color: var(--neg); }
+.row .s b { color: var(--text); font-weight: 700; }

@@ -184,3 +184,100 @@ dash.calc('terkini', {
     }];
   },
 });
+
+// ---------- affiliate: produk, buat seterusnya ----------
+// Padan tajuk posting dengan kata_kunci produk (dipisah "|", tak kira huruf besar).
+window.bangsoPadan = (tajuk, kata) => {
+  const t = String(tajuk || '').toLowerCase();
+  return String(kata || '').toLowerCase().split('|').map((k) => k.trim()).filter(Boolean).some((k) => t.includes(k));
+};
+// Kadar komisen keseluruhan = jumlah komisen / jumlah GMV dalam minggu yang ada kedua-dua angka.
+window.bangsoKadar = (mingguan) => {
+  const r = mingguan.filter((w) => +w.gmv_rm > 0 && w.komisen_rm !== null && w.komisen_rm !== '' && w.komisen_rm !== undefined);
+  const g = r.reduce((t, w) => t + +w.gmv_rm, 0), k = r.reduce((t, w) => t + +w.komisen_rm, 0);
+  return g ? k / g : null;
+};
+
+dash.calc('produk_ringkas', {
+  inputs: ['produk_mingguan', 'produk_info', 'posts', 'mingguan'],
+  title: 'Produk',
+  description: 'Setiap produk: GMV dan unit semua minggu direkod, GMV 4 minggu terkini, anggaran komisen (GMV x kadar komisen keseluruhan), bilangan video ikut kata kunci tajuk, dan minggu terakhir ada jualan.',
+  fn: (pm, info, posts, mingguan) => {
+    const minggu = [...new Set(pm.map((r) => String(r.minggu_akhir)))].sort();
+    const akhir4 = new Set(minggu.slice(-4));
+    const kadar = bangsoKadar(mingguan);
+    const by = {};
+    pm.forEach((r) => {
+      const k = r.produk;
+      if (!k) return;
+      const o = by[k] || (by[k] = { produk: k, gmv: 0, unit: 0, gmv_4m: 0, minggu: new Set(), terakhir: '' });
+      o.gmv += +r.gmv_rm || 0;
+      o.unit += +r.unit || 0;
+      if (akhir4.has(String(r.minggu_akhir))) o.gmv_4m += +r.gmv_rm || 0;
+      if (+r.gmv_rm > 0) { o.minggu.add(String(r.minggu_akhir)); if (String(r.minggu_akhir) > o.terakhir) o.terakhir = String(r.minggu_akhir); }
+    });
+    return Object.values(by).map((o) => {
+      const i = info.find((x) => x.produk === o.produk) || {};
+      const vids = i.kata_kunci ? posts.filter((p) => bangsoPadan(p.tajuk_cover, i.kata_kunci)) : [];
+      return {
+        produk: o.produk,
+        kategori: i.kategori || '',
+        ada_kata_kunci: !!i.kata_kunci,
+        gmv: Math.round(o.gmv * 100) / 100,
+        unit: o.unit,
+        gmv_4m: Math.round(o.gmv_4m * 100) / 100,
+        komisen_anggaran: kadar === null ? null : Math.round(o.gmv * kadar),
+        video: vids.length,
+        views_video: vids.reduce((t, p) => t + +p.views, 0),
+        gmv_per_video: vids.length ? Math.round(o.gmv_4m / vids.length) : null,
+        minggu_jual: o.minggu.size,
+        terakhir: o.terakhir,
+        minggu_direkod: minggu.length,
+      };
+    }).sort((a, b) => b.gmv - a.gmv);
+  },
+});
+
+dash.calc('video_jual', {
+  inputs: ['video_mingguan'],
+  title: 'Video yang jual',
+  description: 'Setiap video dalam senarai video GMV: jumlah GMV semua minggu, bilangan minggu muncul, views terkini, dan sama ada masih muncul minggu terkini.',
+  fn: (vm) => {
+    const minggu = [...new Set(vm.map((r) => String(r.minggu_akhir)))].sort();
+    const akhir = minggu[minggu.length - 1];
+    const by = {};
+    vm.forEach((r) => {
+      if (!r.video) return;
+      const o = by[r.video] || (by[r.video] = { video: r.video, produk: r.produk || '', gmv: 0, minggu: 0, views: null, terkini: false, pertama: String(r.minggu_akhir) });
+      o.gmv += +r.gmv_rm || 0;
+      o.minggu += 1;
+      if (r.views !== null && r.views !== '' && r.views !== undefined) o.views = +r.views;
+      if (String(r.minggu_akhir) === akhir) o.terkini = true;
+      if (String(r.minggu_akhir) < o.pertama) o.pertama = String(r.minggu_akhir);
+      if (r.produk) o.produk = r.produk;
+    });
+    return Object.values(by).map((o) => ({ ...o, gmv: Math.round(o.gmv * 100) / 100, minggu_direkod: minggu.length })).sort((a, b) => b.gmv - a.gmv);
+  },
+});
+
+dash.calc('kategori_jualan', {
+  inputs: ['posts', 'produk_mingguan', 'produk_info'],
+  title: 'Kategori: posting berbanding jualan',
+  description: 'Bagi zaman terkini: bilangan posting dan median views setiap kategori, berbanding GMV 4 minggu terkini produk dalam kategori tu (hanya produk yang masuk senarai produk teratas).',
+  fn: (posts, pm, info) => {
+    const median = (a) => { const s = [...a].sort((x, y) => x - y), n = s.length; return n ? Math.round(n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
+    const z = bangsoZaman(posts), baru = posts.filter((p) => p.zaman === z[z.length - 1]);
+    const minggu = [...new Set(pm.map((r) => String(r.minggu_akhir)))].sort();
+    const akhir4 = new Set(minggu.slice(-4));
+    const katOf = (prod) => (info.find((x) => x.produk === prod) || {}).kategori || '';
+    const gmvKat = {};
+    pm.filter((r) => akhir4.has(String(r.minggu_akhir))).forEach((r) => { const k = katOf(r.produk); if (k) gmvKat[k] = (gmvKat[k] || 0) + (+r.gmv_rm || 0); });
+    return [...new Set(baru.map((p) => p.kategori))].map((kategori) => {
+      const v = baru.filter((p) => p.kategori === kategori).map((p) => +p.views);
+      const gmv = Math.round(gmvKat[kategori] || 0);
+      const med = median(v);
+      const status = gmv > 0 ? 'jual' : v.length >= 5 ? (med < 1000 ? 'berhenti' : 'tukar_produk') : 'uji';
+      return { kategori, posting: v.length, median: med, gmv_4m: gmv, gmv_per_posting: v.length ? Math.round(gmv / v.length) : 0, status };
+    }).sort((a, b) => b.gmv_per_posting - a.gmv_per_posting || b.posting - a.posting);
+  },
+});
