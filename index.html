@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>bangso.</title>
+  <meta name="description" content="Prestasi akaun TikTok @bangsoreview setiap minggu. Data disimpan dalam Google Sheet sendiri.">
+  <meta name="theme-color" content="#0A0F1C" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F4F6FB" media="(prefers-color-scheme: light)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="bangso.">
+  <meta name="robots" content="noindex">
+  <link rel="manifest" href="manifest.webmanifest?v=1.0.0">
+  <link rel="icon" href="icons/bangso-192.png">
+  <link rel="apple-touch-icon" href="icons/bangso-touch-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=1.0.0">
+  <link rel="stylesheet" href="bangso.css?v=1.0.0">
+</head>
+<body>
+  <div id="app">
+    <aside class="side" aria-label="Navigasi">
+      <div class="side-logo"><span class="brand-mark">b</span><span>bangso<i class="brand-dot">.</i></span></div>
+      <nav class="side-nav">
+        <button class="tab" data-tab="home"><span data-icon="home"></span><span>Ringkasan</span></button>
+        <button class="tab" data-tab="trend"><span data-icon="trend"></span><span>Trend</span></button>
+        <button class="tab" data-tab="content"><span data-icon="grid"></span><span>Kandungan</span></button>
+        <button class="tab" data-tab="shop"><span data-icon="bag"></span><span>Shop</span></button>
+        <button class="tab" data-tab="posts"><span data-icon="list"></span><span>Posting</span></button>
+      </nav>
+      <p class="side-foot" id="sideFoot"></p>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-title">
+          <span class="brand-mark mobile-only" aria-hidden="true">b</span>
+          <div>
+            <h1 id="pageTitle">bangso.</h1>
+            <div id="syncState" class="sync-state"></div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-btn" id="refreshBtn" aria-label="Muat semula data"></button>
+          <button class="icon-btn" id="privacyBtn" aria-label="Sorok atau tunjuk angka"></button>
+          <button class="icon-btn" id="settingsBtn" aria-label="Settings"></button>
+        </div>
+      </header>
+      <main id="view" tabindex="-1"></main>
+    </div>
+
+    <nav class="tabbar" aria-label="Navigasi utama">
+      <button class="tab" data-tab="home"><span data-icon="home"></span><span>Ringkasan</span></button>
+      <button class="tab" data-tab="trend"><span data-icon="trend"></span><span>Trend</span></button>
+      <button class="tab" data-tab="content"><span data-icon="grid"></span><span>Kandungan</span></button>
+      <button class="tab" data-tab="shop"><span data-icon="bag"></span><span>Shop</span></button>
+      <button class="tab" data-tab="posts"><span data-icon="list"></span><span>Posting</span></button>
+    </nav>
+  </div>
+
+  <div id="tip" class="tip" hidden></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>window.CALCS = {}; window.dash = { calc: function (id, o) { window.CALCS[id] = o; } };</script>
+  <script src="calcs.js?v=1.0.0"></script>
+  <script src="app.js?v=1.0.0"></script>
+</body>
+</html>

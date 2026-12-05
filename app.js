@@ -1,0 +1,565 @@
+(() => {
+  'use strict';
+
+  // ---------- state ----------
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const LS = { cfg: 'bangso.cfg', data: 'bangso.data', ui: 'bangso.ui' };
+  const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage full or blocked */ } };
+
+  let cfg = load(LS.cfg, null);
+  let store = load(LS.data, null); // { data: {tab: rows}, at: ISO }
+  const ui = Object.assign({ tab: 'home', private: false, period: '7d', q: '', kat: '', zaman: '', sort: 'baru', limit: 60 }, load(LS.ui, {}));
+  ui.limit = 60;
+  let sync = { state: store ? 'ok' : 'idle', msg: '' };
+  let memo = {};
+  let charts = [];
+
+  const saveUi = () => save(LS.ui, { tab: ui.tab, private: ui.private, period: ui.period, sort: ui.sort });
+  const rows = (id) => {
+    if (window.CALCS[id]) return calc(id);
+    const d = store && store.data && store.data[id];
+    return Array.isArray(d) ? d : [];
+  };
+  function calc(id) {
+    if (id in memo) return memo[id];
+    const c = window.CALCS[id];
+    let out = [];
+    try { out = c.fn(...c.inputs.map((i) => rows(i).slice())) || []; } catch (e) { console.error('calc', id, e); }
+    return (memo[id] = out);
+  }
+
+  // ---------- format ----------
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const num = (v) => (v === null || v === undefined || v === '' ? NaN : +v);
+  const ok = (v) => Number.isFinite(num(v));
+  const nf = new Intl.NumberFormat('en-US');
+  const full = (v) => (ok(v) ? nf.format(Math.round(num(v))) : '—');
+  const compact = (v) => {
+    if (!ok(v)) return '—';
+    v = num(v);
+    const a = Math.abs(v);
+    if (a < 10000) return nf.format(Math.round(v));
+    const [d, s] = a >= 1e6 ? [1e6, 'M'] : [1e3, 'K'];
+    const x = v / d;
+    return (Math.abs(x) >= 100 ? x.toFixed(0) : x.toFixed(1)).replace(/\.0$/, '') + s;
+  };
+  const pct = (v) => (ok(v) ? (Math.round(num(v) * 10) / 10).toString() + '%' : '—');
+  const signedPct = (v) => (ok(v) ? (num(v) > 0 ? '+' : '') + pct(v) : '');
+  const signed = (v) => (ok(v) ? (num(v) > 0 ? '+' : '') + full(v) : '');
+  const rm2 = (v) => (ok(v) ? 'RM' + num(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—');
+  const rmk = (v) => (ok(v) ? 'RM' + compact(v) : '—');
+  const m = (s) => `<span class="money">${esc(s)}</span>`;
+  const pill = (v, fmt = signedPct) => (ok(v) ? `<span class="pill ${num(v) > 0 ? 'good' : num(v) < 0 ? 'bad' : ''}">${esc(fmt(v))}</span>` : '');
+  const BULAN = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
+  const pendek = (iso) => { const [, mo, d] = String(iso).split('-').map(Number); return d + ' ' + BULAN[mo - 1]; };
+  const masa = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : `${d.getDate()} ${BULAN[d.getMonth()]}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
+  const KAT = { S70: 'S70 / Proton', KERETA: 'Kereta umum', RUMAH: 'Rumah', GADGET: 'Gadget', BOTOL: 'Botol / tumbler', ALAT: 'Alat & perkakas', DIRI: 'Diri (fesyen, grooming)', BABY: 'Baby', TELEFON: 'Telefon', LAIN: 'Lain-lain', 'LAIN-LAIN': 'Lain-lain' };
+  const katLabel = (k) => KAT[k] || k;
+  const KAT_COLOR = { S70: 'var(--bar)', KERETA: 'var(--neg)', RUMAH: 'var(--good)', GADGET: 'var(--amber)', BOTOL: 'var(--violet)' };
+  const katColor = (k) => KAT_COLOR[k] || 'var(--chart-muted)';
+  const BARU = 'Jun–Dis 2026';
+
+  // ---------- icons ----------
+  const ICON = {
+    home: '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
+    trend: '<path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/>',
+    grid: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+    bag: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+    list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    eyeOff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 4.4-1"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    refresh: '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+    back: '<path d="M15 6l-6 6 6 6"/>',
+  };
+  const icon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n] || ''}</svg>`;
+  $$('[data-icon]').forEach((s) => { s.outerHTML = icon(s.dataset.icon); });
+
+  // ---------- api ----------
+  async function api(c) {
+    const res = await fetch(c.url, { method: 'POST', body: JSON.stringify({ token: c.token, action: 'bootstrap' }) });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'Ralat tak diketahui');
+    return j;
+  }
+  async function refresh(quiet) {
+    if (!cfg) return;
+    sync = { state: 'loading', msg: '' };
+    paintSync();
+    try {
+      const j = await api(cfg);
+      store = { data: j.data, at: j.serverTime || new Date().toISOString() };
+      save(LS.data, store);
+      memo = {};
+      sync = { state: 'ok', msg: '' };
+      render();
+      if (!quiet) toast('Data terkini dah dimuatkan');
+    } catch (e) {
+      sync = { state: 'error', msg: navigator.onLine ? e.message : 'Offline' };
+      paintSync();
+      if (!quiet) toast(navigator.onLine ? `Gagal muat: ${e.message}` : 'Offline, guna data simpanan');
+    }
+  }
+
+  // ---------- chart helpers ----------
+  const chart = (draw, cls = '') => { const id = 'c' + charts.length; charts.push({ id, draw }); return `<div class="chart ${cls}" id="${id}"></div>`; };
+  const tipAttr = (title, pairs) => `data-tip-t="${esc(title)}" data-tip-v="${esc(pairs.map(([k, v]) => k + '\u0001' + v).join('\u0002'))}"`;
+  function drawCharts() {
+    charts.forEach((c) => {
+      const el = document.getElementById(c.id);
+      if (el) el.innerHTML = c.draw(Math.max(260, el.clientWidth));
+    });
+  }
+  const niceMax = (v) => { if (!(v > 0)) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); const f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; };
+
+  // Weekly column or line chart: one mark per week, the latest in brand blue.
+  function weekChart(list, key, fmt, kind) {
+    return (W) => {
+      const r = list.filter((x) => ok(x[key]));
+      if (!r.length) return '<p class="chart-note">Belum ada data.</p>';
+      const H = 190, L = 44, R = 10, T = 18, B = H - 24;
+      const vals = r.map((x) => num(x[key]));
+      let lo = 0, hi = niceMax(Math.max(...vals));
+      if (kind === 'line') {
+        const mn = Math.min(...vals), mx = Math.max(...vals), pad = Math.max((mx - mn) * 0.25, mx * 0.01, 1);
+        lo = Math.max(0, mn - pad); hi = mx + pad;
+      }
+      const y = (v) => B - ((v - lo) / (hi - lo || 1)) * (B - T);
+      const step = (W - L - R) / r.length;
+      const cx = (i) => L + step * (i + 0.5);
+      let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(r.map((x) => `${x.julat} ${fmt(x[key])}`).join(', '))}">`;
+      for (let k = 0; k <= 4; k++) {
+        const v = lo + ((hi - lo) * k) / 4, yy = y(v);
+        s += `<line class="grid" x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}"/><text x="${L - 6}" y="${yy}" dy="0.35em" text-anchor="end">${esc(compact(v))}</text>`;
+      }
+      const every = Math.max(1, Math.ceil(46 / step));
+      r.forEach((x, i) => { if ((r.length - 1 - i) % every === 0) s += `<text x="${cx(i)}" y="${H - 6}" text-anchor="middle" class="${i === r.length - 1 ? 'cur' : ''}">${esc(pendek(x.minggu_akhir))}</text>`; });
+      const last = r.length - 1;
+      if (kind === 'line') {
+        if (r.length > 1) s += `<path class="ln" d="${r.map((x, i) => (i ? 'L' : 'M') + cx(i) + ',' + y(num(x[key]))).join('')}"/>`;
+        r.forEach((x, i) => { s += `<circle class="pt" cx="${cx(i)}" cy="${y(num(x[key]))}" r="4.5"/>`; });
+      } else {
+        const bw = Math.min(44, step * 0.62);
+        r.forEach((x, i) => {
+          const top = y(num(x[key])), h = B - top, rr = Math.min(6, bw / 2, h);
+          if (h > 0) s += `<path class="${i === last ? 'b-cur' : 'b'}" d="M${cx(i) - bw / 2},${B}V${top + rr}Q${cx(i) - bw / 2},${top} ${cx(i) - bw / 2 + rr},${top}H${cx(i) + bw / 2 - rr}Q${cx(i) + bw / 2},${top} ${cx(i) + bw / 2},${top + rr}V${B}Z"/>`;
+        });
+      }
+      s += `<text class="val money" x="${Math.min(cx(last), W - R - 4)}" y="${y(vals[last]) - 9}" text-anchor="${cx(last) > W - 50 ? 'end' : 'middle'}">${esc(fmt(vals[last]))}</text>`;
+      r.forEach((x, i) => { s += `<rect class="hit" x="${L + step * i}" y="0" width="${step}" height="${H}" ${tipAttr(x.julat, [['Nilai', fmt(x[key])]])}/>`; });
+      return s + '</svg>';
+    };
+  }
+
+  function spark(list, key) {
+    const r = list.filter((x) => ok(x[key]));
+    if (!r.length) return '';
+    const W = 200, H = 46, v = r.map((x) => num(x[key])), mn = Math.min(...v), mx = Math.max(...v);
+    const y = (n) => (mx === mn ? H / 2 : H - 6 - ((n - mn) / (mx - mn)) * (H - 12));
+    const x = (i) => (r.length === 1 ? W / 2 : (i / (r.length - 1)) * W);
+    const line = v.map((n, i) => (i ? 'L' : 'M') + x(i) + ',' + y(n)).join('');
+    const area = r.length > 1 ? `<path class="sp-a" d="${line}L${W},${H}L0,${H}Z"/>` : '';
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${area}<path class="sp-l" d="${line}" vector-effect="non-scaling-stroke"/>${r.length === 1 ? `<circle class="sp-p" cx="${x(0)}" cy="${y(v[0])}" r="3"/>` : ''}</svg>`;
+  }
+
+  // The ledger: every post as one bar in grid order, oldest on the left, S70 in brand blue.
+  function ledger(posts) {
+    return (W) => {
+      const r = posts.slice().sort((a, b) => b.urutan_grid - a.urutan_grid);
+      const n = r.length;
+      if (!n) return '<p class="chart-note">Senarai posting kosong.</p>';
+      const H = 210, L = 36, T = 24, B = H - 4;
+      const vmax = Math.max(100, ...r.map((p) => num(p.views) || 0));
+      const ly = (v) => B - ((Math.log10(Math.max(50, v)) - Math.log10(50)) / (Math.log10(vmax) - Math.log10(50))) * (B - T);
+      const step = (W - L) / n, bw = Math.max(1, step > 3 ? step - 1 : step);
+      let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Views setiap posting, ${n} posting ikut susunan grid, paling lama di kiri">`;
+      [100, 1000, 10000, 100000, 1000000].filter((t) => t <= vmax).forEach((t) => {
+        s += `<line class="grid" x1="${L}" x2="${W}" y1="${ly(t)}" y2="${ly(t)}"/><text x="${L - 5}" y="${ly(t)}" dy="0.35em" text-anchor="end">${t >= 1e6 ? t / 1e6 + 'M' : t >= 1e3 ? t / 1e3 + 'K' : t}</text>`;
+      });
+      let bars = '';
+      const eras = [];
+      r.forEach((p, i) => {
+        if (!eras.length || eras[eras.length - 1].z !== p.zaman) eras.push({ z: p.zaman, i });
+        const top = ly(num(p.views) || 50);
+        bars += `<rect x="${(L + i * step).toFixed(2)}" y="${top.toFixed(1)}" width="${bw.toFixed(2)}" height="${(B - top).toFixed(1)}" class="${p.kategori === 'S70' ? 'lg-s70' : 'lg-o'}"/>`;
+      });
+      s += bars;
+      eras.forEach((e, k) => {
+        const x = L + e.i * step, end = k + 1 < eras.length ? L + eras[k + 1].i * step : W;
+        if (k) s += `<line class="era" x1="${x}" x2="${x}" y1="4" y2="${B}"/>`;
+        if (end - x > String(e.z).length * 6.4 + 14) s += `<text class="era-lab" x="${x + 6}" y="14">${esc(e.z)}</text>`;
+      });
+      s += `<line class="grid" x1="${L}" x2="${W}" y1="${B}" y2="${B}"/>`;
+      const seg = Math.max(1, Math.ceil(4 / step));
+      for (let i = 0; i < n; i += seg) {
+        const p = r[i];
+        s += `<rect class="hit" x="${L + i * step}" y="0" width="${step * seg}" height="${H}" ${tipAttr(p.tajuk_cover, [['Views', full(p.views)], ['Kategori', katLabel(p.kategori)], ['Zaman', p.zaman]])}/>`;
+      }
+      return s + '</svg>';
+    };
+  }
+
+  const segbar = (parts, label) => `<div class="segbar" role="img" aria-label="${esc(label + ': ' + parts.map((p) => p.name + ' ' + p.text).join(', '))}">${parts.filter((p) => p.value > 0).map((p) => `<i style="flex:${p.value} 1 0;background:${p.color}" ${tipAttr(p.name, [['Bahagian', p.text]].concat(p.extra || []))}><span>${esc(p.text)}</span></i>`).join('')}</div>`;
+  const rank = (list, o) => {
+    const max = Math.max(...list.map(o.value), 1);
+    return `<div class="rank">${list.map((r) => `<div class="rank-row" ${tipAttr(o.label(r), o.tip ? o.tip(r) : [['Nilai', o.text(r)]])}><span class="nm">${o.dot ? `<i class="sw-dot" style="background:${o.color(r)}"></i>` : ''}<span>${esc(o.label(r))}</span></span><span class="am money">${esc(o.text(r))}</span><span class="track"><i style="width:${(100 * o.value(r)) / max}%;background:${o.color(r)}"></i></span></div>`).join('')}</div>`;
+  };
+  const table = (cols, list, rowCls) => `<div class="tbl-wrap"><table class="tbl"><thead><tr>${cols.map((c) => `<th class="${c.n ? 'n' : ''}">${esc(c.h)}</th>`).join('')}</tr></thead><tbody>${list.map((r, i) => `<tr class="${rowCls ? rowCls(r) : ''}">${cols.map((c) => `<td class="${c.n ? 'n money' : ''}" ${c.style ? `style="${c.style(r)}"` : ''}>${c.html ? c.html(r, i) : esc(c.get(r, i))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const catCell = (k) => `<span class="cat"><i class="sw-dot" style="background:${katColor(k)}"></i>${esc(katLabel(k))}</span>`;
+  const legend = (items) => `<div class="legend">${items.map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join('')}</div>`;
+  const section = (title, sub, body, aside = '') => `<section class="section"><div class="section-head"><div><h2>${esc(title)}</h2>${sub ? `<p>${sub}</p>` : ''}</div>${aside}</div>${body}</section>`;
+  const card = (title, body, sub = '') => `<div class="card"><div class="card-head"><div><h3>${esc(title)}</h3>${sub ? `<p class="card-sub">${sub}</p>` : ''}</div></div>${body}</div>`;
+  const stat = (label, value, foot = '') => `<div class="stat"><span class="stat-l">${esc(label)}</span><span class="stat-v money">${esc(value)}</span>${foot ? `<span class="stat-f">${foot}</span>` : ''}</div>`;
+  const weeks = () => rows('mingguan').slice().sort((a, b) => String(a.minggu_akhir).localeCompare(String(b.minggu_akhir)));
+
+  // ---------- views ----------
+  function homeView() {
+    const t = calc('terkini')[0] || {};
+    const r = calc('ringkas')[0] || {};
+    const w = weeks();
+    const akaun = rows('akaun').find((x) => x.id === ui.period) || {};
+    const kat10 = (k) => (calc('kategori_baru').find((x) => x.kategori === k) || {}).pct_10k;
+    const gaya = (kod, k) => (calc('gaya_stats').find((x) => x.kod === kod) || {})[k];
+    const search = (rows('trafik').find((x) => x.sumber === 'Search') || {}).pct;
+    const ring = rows('ringkasan')[0] || {};
+    const hero = `<section class="hero">
+      <div class="hero-top"><div><span class="eyebrow">Minggu terkini</span><h2>${esc(t.julat || 'Belum ada minggu')}</h2><p>Dikemas kini ${esc(t.dibaca_label || '—')}, ${esc(full(t.minggu_direkod))} minggu direkod</p></div><span class="live-chip"><i></i>@bangsoreview</span></div>
+      <div class="kpi-grid">
+        <div class="kpi"><span class="kpi-label">Views</span><span class="kpi-value money">${esc(compact(t.views))}</span><span class="kpi-sub">${pill(t.views_ubah_pct)} vs 7 hari sebelum</span></div>
+        <div class="kpi"><span class="kpi-label">Followers</span><span class="kpi-value money">${esc(full(t.followers))}</span><span class="kpi-sub">${ok(t.followers_ubah) ? pill(t.followers_ubah, signed) : ''} ${esc(t.followers_nota || '')}</span></div>
+        <div class="kpi"><span class="kpi-label">GMV</span><span class="kpi-value money">${esc(rmk(t.gmv_rm))}</span><span class="kpi-sub">${pill(t.gmv_ubah_pct)} vs 7 hari sebelum</span></div>
+        <div class="kpi"><span class="kpi-label">Komisen</span><span class="kpi-value money">${esc(rmk(t.komisen_rm))}</span><span class="kpi-sub">Rewards ${m(rm2(t.rewards_rm))}</span></div>
+      </div></section>`;
+    const sparkCard = (lbl, key, fmt, feature) => `<button class="spark-card ${feature ? 'feature' : ''}" data-go="trend"><span class="lbl">${esc(lbl)}</span><span class="val money">${esc(fmt(w.length ? w[w.length - 1][key] : null))}</span><span class="sub">${w.length < 2 ? 'Minggu pertama' : `${w.length} minggu`}</span>${spark(w, key)}</button>`;
+    const trend = section('Trend mingguan', w.length < 2 ? 'Baru satu minggu direkod. Trend nampak selepas kemas kini Isnin depan.' : `${w.length} minggu direkod.`,
+      `<div class="spark-grid">${sparkCard('Views', 'views', compact, true)}${sparkCard('Followers', 'followers', full)}${sparkCard('GMV', 'gmv_rm', rmk)}${sparkCard('Rewards', 'rewards_rm', rm2)}</div>`,
+      '<button class="link-btn" data-go="trend">Lihat trend</button>');
+    const seg = `<div class="seg period" role="group" aria-label="Tempoh">${[['7d', '7 hari'], ['28d', '28 hari'], ['365d', '365 hari']].map(([v, l]) => `<button data-period="${v}" class="${ui.period === v ? 'on' : ''}" aria-pressed="${ui.period === v}">${l}</button>`).join('')}</div>`;
+    const delta = (v) => (ok(v) ? `${pill(v)} vs tempoh sebelum` : '');
+    const akaunSec = section('Prestasi akaun', esc(akaun.julat || ''), `${seg}<div class="stat-grid">${stat('Views', compact(akaun.views), delta(akaun.views_ubah_pct))}${stat('Likes', compact(akaun.likes))}${stat('Komen', compact(akaun.komen))}${stat('Share', compact(akaun.share))}${stat('Profile views', compact(akaun.profile_views))}${stat('Anggaran rewards', rm2(akaun.rewards_rm), delta(akaun.rewards_ubah_pct))}</div>`);
+    const lead = `<section class="section"><div class="card lead">
+      <h2 class="statement">Posting S70 cuma ${m(pct(r.s70_pct_posting))} daripada posting Jun hingga Dis 2026, tapi bawa ${m(pct(r.s70_pct_views))} views.</h2>
+      ${legend([['var(--bar)', 'S70 / Proton'], ['var(--chart-muted)', 'Kategori lain']])}
+      ${chart(ledger(rows('posts')), 'ledger')}
+      <p class="chart-note">Setiap bar ialah satu posting ikut susunan grid profil, paling lama di kiri. Tinggi bar ikut views (skala log). Median S70 ${m(full(r.median_s70))} views, kategori lain ${m(full(r.median_lain))}.</p>
+    </div></section>`;
+    const kes = card('Kesimpulan', `<ol class="rules">
+      <li><span class="n">1</span><span><b>Akaun ni enjin jualan niche S70, bukan akaun komuniti.</b> Follower bersih ${m(full(ring.followers_bersih_28h))} dalam 28 hari, ${m(pct(search))} trafik dari carian.</span></li>
+      <li><span class="n">2</span><span><b>Terlalu banyak posting tak menjadi.</b> ${m(pct(r.baru_bawah_1k_pct))} posting Jun hingga Dis 2026 bawah 1K. Lepas 10K: gadget ${m(pct(kat10('GADGET')))}, botol ${m(pct(kat10('BOTOL')))}, S70 ${m(pct(kat10('S70')))}.</span></li>
+      <li><span class="n">3</span><span><b>Topik lebih penting daripada gaya.</b> Median S70 gaya D ${m(full(gaya('D', 'S70')))}, gaya C ${m(full(gaya('C', 'S70')))}; HUD barang kereta umum cuma ${m(full(gaya('B', 'KERETA')))}.</span></li>
+      <li><span class="n">4</span><span><b>Format menang S70:</b> tajuk soalan atau carian dengan nama model, dan before/after yang jelas.</span></li>
+      <li><span class="n">5</span><span><b>Video lama masih jual.</b> Boot tray (Jun) dan slot mat (Sep) masih dalam 10 teratas.</span></li>
+    </ol>`, 'Analisis 5 Dis 2026');
+    const next = card('Langkah seterusnya', `<ol class="rules">
+      <li><span class="n">1</span><span>Fokus 60 hingga 70% posting pada S70/Proton, cuba juga X50/X70/X90 dan Perodua.</span></li>
+      <li><span class="n">2</span><span>Kurangkan kategori median bawah 1K, atau uji 2 hingga 3 video dulu.</span></li>
+      <li><span class="n">3</span><span>Tajuk ikut carian: model + masalah + soalan.</span></li>
+      <li><span class="n">4</span><span>Ulang angle pemenang: boot tray, frame plate, karpet, CarPlay, kunci.</span></li>
+      <li><span class="n">5</span><span>Barang rumah: kekalkan lane bekas makanan / lunch box.</span></li>
+    </ol>`);
+    return hero + trend + akaunSec + lead + `<div class="grid-2"><section class="section">${kes}</section><section class="section">${next}</section></div>`;
+  }
+
+  function trendView() {
+    const w = weeks();
+    const note = w.length < 2 ? 'Baru satu minggu direkod. Garis trend mula nampak selepas kemas kini minggu depan.' : `${w.length} minggu direkod. Bar biru ialah minggu terkini.`;
+    const c = (title, key, fmt, kind) => card(title, chart(weekChart(w, key, fmt, kind)));
+    return section('Trend setiap minggu', note,
+      `<div class="grid-2">${c('Views seminggu', 'views', compact, 'bar')}${c('Followers', 'followers', full, 'line')}${c('GMV seminggu', 'gmv_rm', rmk, 'bar')}${c('Komisen seminggu', 'komisen_rm', rmk, 'bar')}${c('Anggaran rewards seminggu', 'rewards_rm', rm2, 'bar')}${c('Item terjual seminggu', 'item', full, 'bar')}</div>`) +
+      section('Semua minggu', 'Terbaru di atas. Data dibaca dari TikTok Studio dan TikTok Shop setiap Isnin.', `<div class="card flush">${table([
+        { h: 'Minggu', get: (r) => r.julat },
+        { h: 'Views', n: 1, get: (r) => compact(r.views) },
+        { h: 'Followers', n: 1, get: (r) => full(r.followers) },
+        { h: 'GMV', n: 1, get: (r) => rmk(r.gmv_rm) },
+        { h: 'Item', n: 1, get: (r) => full(r.item) },
+        { h: 'Komisen', n: 1, get: (r) => rmk(r.komisen_rm) },
+        { h: 'Rewards', n: 1, get: (r) => rm2(r.rewards_rm) },
+      ], w.slice().reverse())}</div>`);
+  }
+
+  function contentView() {
+    const ring = rows('ringkasan')[0] || {};
+    const demo = rows('demografi');
+    const jantina = (k) => segbar(demo.filter((r) => r.dimensi === 'Jantina' && r.kumpulan === k).map((r) => ({ name: r.label, value: num(r.pct), text: pct(r.pct), color: r.label === 'Lelaki' ? 'var(--bar)' : 'var(--neg)' })), 'Jantina ' + k);
+    const umur = demo.filter((r) => r.dimensi === 'Umur');
+    const ages = [...new Set(umur.map((r) => r.label))];
+    const g = (k, a) => num((umur.find((r) => r.kumpulan === k && r.label === a) || {}).pct) || 0;
+    const maxAge = Math.max(1, ...umur.map((r) => num(r.pct) || 0));
+    const umurHtml = `<div class="pairs">${ages.map((a) => `<div class="pair" ${tipAttr(a, [['Penonton', pct(g('Penonton', a))], ['Followers', pct(g('Followers', a))]])}><span class="pair-l">${esc(a)}</span><span class="pair-b"><i style="width:${(100 * g('Penonton', a)) / maxAge}%;background:var(--bar)"></i><b class="money">${esc(pct(g('Penonton', a)))}</b></span><span class="pair-b"><i style="width:${(100 * g('Followers', a)) / maxAge}%;background:var(--neg)"></i><b class="money">${esc(pct(g('Followers', a)))}</b></span></div>`).join('')}</div>`;
+    const penonton = section('Penonton', '', `<div class="stat-grid four">${stat('Followers', full(ring.followers), ok(ring.followers_bersih_28h) ? `${pill(ring.followers_bersih_28h, signed)} bersih 28 hari` : '')}${stat('Penonton unik, 28 hari', compact(ring.penonton_28h), ok(ring.penonton_ubah_pct) ? `${pill(ring.penonton_ubah_pct)} vs sebelum` : '')}${stat('Penonton baru, 28 hari', compact(ring.penonton_baru_28h))}${stat('Dari Malaysia', pct(ring.malaysia_pct))}</div>
+      <div class="grid-3">${card('Sumber trafik, 28 hari', rank(rows('trafik'), { label: (r) => r.sumber, value: (r) => num(r.pct) || 0, text: (r) => pct(r.pct), color: () => 'var(--bar)' }))}
+      ${card('Jantina', `${legend([['var(--bar)', 'Lelaki'], ['var(--neg)', 'Perempuan']])}<div class="segrows"><div class="segrow"><span>Penonton</span>${jantina('Penonton')}</div><div class="segrow"><span>Followers</span>${jantina('Followers')}</div></div>`, 'Penonton kebanyakan lelaki, followers hampir separuh perempuan.')}
+      ${card('Umur', legend([['var(--bar)', 'Penonton, 28 hari'], ['var(--neg)', 'Followers']]) + umurHtml)}</div>`);
+
+    const zs = calc('zaman_stats');
+    const zaman = section('Zaman kandungan', 'Diagak daripada susunan grid profil. Views ialah jumlah sepanjang hayat setiap posting.', `<div class="grid-2">
+      ${card('Berapa ramai posting yang menjadi', legend([['var(--chart-muted)', 'Bawah 1K'], ['var(--bar-soft)', '1K hingga 10K'], ['var(--bar)', '10K ke atas']]) + `<div class="segrows">${zs.map((r) => `<div class="segrow"><span>${esc(r.zaman)}</span>${segbar([
+        { name: 'Bawah 1K views', value: r.pct_bawah_1k, text: pct(r.pct_bawah_1k), color: 'var(--chart-muted)', extra: [['Posting', full(r.posting)]] },
+        { name: '1K hingga 10K views', value: r.pct_1k_10k, text: pct(r.pct_1k_10k), color: 'var(--bar-soft)', extra: [['Posting', full(r.posting)]] },
+        { name: '10K views ke atas', value: r.pct_10k, text: pct(r.pct_10k), color: 'var(--bar)', extra: [['Posting', full(r.posting)]] },
+      ], r.zaman)}</div>`).join('')}</div>`)}
+      <div class="card flush">${table([{ h: 'Zaman', get: (r) => r.zaman }, { h: 'Posting', n: 1, get: (r) => full(r.posting) }, { h: 'Views', n: 1, get: (r) => compact(r.views) }, { h: 'Median', n: 1, get: (r) => full(r.median) }, { h: '10K+', n: 1, get: (r) => pct(r.pct_10k) }, { h: 'Bawah 1K', n: 1, get: (r) => pct(r.pct_bawah_1k) }], zs)}</div></div>`);
+
+    const kb = calc('kategori_baru');
+    const kong = calc('kongsi_kategori');
+    const kongBar = (col) => segbar(kong.map((r) => ({ name: katLabel(r.kumpulan), value: num(r[col]), text: pct(r[col]), color: r.kumpulan === 'LAIN-LAIN' ? 'var(--chart-muted)' : katColor(r.kumpulan), extra: [['Posting', full(r.posting)], ['Views', compact(r.views)]] })), col === 'pct_posting' ? 'Bahagian posting' : 'Bahagian views');
+    const kategori = section('Prestasi ikut kategori', 'Posting Jun hingga Dis 2026.', `<div class="grid-2">
+      ${card('Bahagian posting berbanding views', legend(['S70', 'KERETA', 'RUMAH', 'GADGET', 'BOTOL'].map((k) => [katColor(k), katLabel(k)]).concat([['var(--chart-muted)', 'Lain-lain']])) + `<div class="segrows"><div class="segrow"><span>Posting</span>${kongBar('pct_posting')}</div><div class="segrow"><span>Views</span>${kongBar('pct_views')}</div></div>`)}
+      ${card('Median views setiap posting', rank(kb.filter((r) => r.posting >= 5).sort((a, b) => b.median - a.median), { label: (r) => katLabel(r.kategori), value: (r) => r.median, text: (r) => full(r.median), color: (r) => (r.kategori === 'S70' ? 'var(--bar)' : 'var(--chart-muted)'), tip: (r) => [['Posting', full(r.posting)], ['Median', full(r.median)], ['10K ke atas', pct(r.pct_10k)], ['Bawah 1K', pct(r.pct_bawah_1k)]] }), 'Kategori kurang 5 posting tak ditunjuk.')}
+      </div><div class="card flush" style="margin-top:12px">${table([{ h: 'Kategori', html: (r) => catCell(r.kategori) }, { h: 'Posting', n: 1, get: (r) => full(r.posting) }, { h: 'Views', n: 1, get: (r) => compact(r.views) }, { h: '% views', n: 1, get: (r) => pct(r.pct_views) }, { h: 'Median', n: 1, get: (r) => full(r.median) }, { h: '10K+', n: 1, get: (r) => pct(r.pct_10k) }, { h: 'Bawah 1K', n: 1, get: (r) => pct(r.pct_bawah_1k) }], kb, (r) => (r.kategori === 'S70' ? 'hl' : ''))}</div>`);
+
+    const gs = calc('gaya_stats');
+    const K = ['S70', 'KERETA', 'RUMAH', 'GADGET'];
+    const gmax = Math.max(1, ...gs.flatMap((r) => K.map((k) => r[k] || 0)));
+    const heat = (k) => (r) => (r[k] == null ? '' : `background:color-mix(in srgb, var(--bar) ${Math.round(6 + 40 * Math.sqrt(r[k] / gmax))}%, transparent)`);
+    const gaya = section('Gaya video', 'Median views ikut gaya dan kategori. Sel italik ada kurang 5 posting.', `<div class="card flush">${table([{ h: 'Gaya', get: (r) => r.gaya }].concat(K.map((k) => ({ h: katLabel(k), n: 1, style: heat(k), html: (r) => `<span class="${r['n_' + k] < 5 ? 'low' : ''}">${esc(full(r[k]))}</span>` }))).concat([{ h: 'Semua', n: 1, get: (r) => full(r.SEMUA) }, { h: 'Posting', n: 1, get: (r) => full(r.posting) }]), gs)}</div>`);
+
+    const tb = calc('taburan');
+    const r0 = calc('ringkas')[0] || {};
+    const top = (baru) => rows('posts').filter((p) => !baru || p.zaman === BARU).sort((a, b) => b.views - a.views).slice(0, 10);
+    const topList = (list) => `<div class="list">${list.map((p, i) => `<div class="row"><span class="row-ico rank-n">${i + 1}</span><span class="row-main"><span class="t">${esc(p.tajuk_cover)}</span><span class="s">${esc(katLabel(p.kategori))}, ${esc(p.zaman)}</span></span><span class="row-amt money">${esc(compact(p.views))}</span></div>`).join('')}</div>`;
+    const lain = `<div class="grid-2">
+      ${section('Taburan views', `${m(pct(r0.baru_bawah_1k_pct))} daripada ${m(full(r0.baru_posting))} posting Jun hingga Dis 2026 dapat bawah 1K.`, card('Bilangan posting ikut julat views', rank(tb, { label: (r) => r.julat, value: (r) => r.posting, text: (r) => `${r.posting} (${pct(r.pct)})`, color: (r) => (/^(Bawah 500|500–999)$/.test(r.julat) ? 'var(--chart-muted)' : /^(1K–5K|5K–10K)$/.test(r.julat) ? 'var(--bar-soft)' : 'var(--bar)') })))}
+      ${section('Paling banyak bawa followers', 'Dalam 365 hari. Barang kegunaan harian, bukan S70.', card('Followers baru setiap video', rank(rows('top_followers'), { label: (r) => r.video, value: (r) => num(r.followers) || 0, text: (r) => full(r.followers), color: () => 'var(--bar)' })))}
+      </div>
+      <div class="grid-2">${section('10 teratas sepanjang masa', `Bawa ${m(pct(r0.top10_pct))} daripada semua views.`, topList(top(false)))}${section('10 teratas Jun hingga Dis 2026', '', topList(top(true)))}</div>`;
+    return penonton + zaman + kategori + gaya + lain;
+  }
+
+  function shopView() {
+    const s = rows('shop')[0] || {};
+    const hero = `<section class="hero">
+      <div class="hero-top"><div><span class="eyebrow">TikTok Shop</span><h2>${esc(s.julat || '7 hari terkini')}</h2><p>Berbanding 7 hari sebelumnya</p></div></div>
+      <div class="kpi-grid">
+        <div class="kpi"><span class="kpi-label">GMV</span><span class="kpi-value money">${esc(rmk(s.gmv_rm))}</span><span class="kpi-sub">${pill(s.gmv_ubah_pct)}</span></div>
+        <div class="kpi"><span class="kpi-label">Item terjual</span><span class="kpi-value money">${esc(full(s.item))}</span><span class="kpi-sub">${pill(s.item_ubah_pct)}</span></div>
+        <div class="kpi"><span class="kpi-label">Impression produk</span><span class="kpi-value money">${esc(compact(s.impression))}</span><span class="kpi-sub">${pill(s.impression_ubah_pct)}</span></div>
+        <div class="kpi"><span class="kpi-label">Klik produk</span><span class="kpi-value money">${esc(compact(s.klik))}</span><span class="kpi-sub">${pill(s.klik_ubah_pct)}</span></div>
+      </div></section>`;
+    const buyers = `<section class="section"><div class="card callout"><div class="stat-grid three">${stat('Komisen', rmk(s.komisen_rm))}${stat('Pembeli', full(s.pembeli))}${stat('Bukan follower', full(s.pembeli_bukan_follower), `GMV ${m(rmk(s.gmv_bukan_follower_rm))}`)}</div><p class="callout-t">${m(full(s.pembeli_bukan_follower))} daripada ${m(full(s.pembeli))} pembeli bukan follower. Hampir semua jualan datang dari FYP atau carian, bukan dari followers.</p></div></section>`;
+    const prod = rows('produk');
+    const vids = rows('video_gmv');
+    return hero + buyers + `<div class="grid-2">${section('GMV ikut produk', '7 hari', card('Produk', rank(prod, { label: (r) => r.produk, value: (r) => num(r.gmv_rm) || 0, text: (r) => `${rmk(r.gmv_rm)}, ${r.unit} unit`, color: () => 'var(--bar)', tip: (r) => [['GMV', rmk(r.gmv_rm)], ['Unit', full(r.unit)]] })))}
+      ${section('Video paling banyak jual', '7 hari. Video lama masih jual.', `<div class="list">${vids.map((v, i) => `<div class="row"><span class="row-ico rank-n">${i + 1}</span><span class="row-main"><span class="t">${esc(v.video)}</span><span class="s">${ok(v.views) ? `${esc(compact(v.views))} views` : 'Views tak direkod'}</span></span><span class="row-amt money">${esc(rmk(v.gmv_rm))}</span></div>`).join('')}</div>`)}</div>`;
+  }
+
+  function filteredPosts() {
+    const q = ui.q.trim().toLowerCase();
+    const out = rows('posts').filter((p) => (!ui.kat || p.kategori === ui.kat) && (!ui.zaman || p.zaman === ui.zaman) && (!q || String(p.tajuk_cover).toLowerCase().includes(q)));
+    const by = { baru: (a, b) => a.urutan_grid - b.urutan_grid, lama: (a, b) => b.urutan_grid - a.urutan_grid, tinggi: (a, b) => b.views - a.views, rendah: (a, b) => a.views - b.views }[ui.sort] || ((a, b) => a.urutan_grid - b.urutan_grid);
+    return out.sort(by);
+  }
+  function postsList() {
+    const all = filteredPosts();
+    const shown = all.slice(0, ui.limit);
+    return `<p class="count">Menunjukkan ${full(shown.length)} daripada ${full(all.length)} posting</p>
+      ${shown.length ? `<div class="list">${shown.map((p) => `<div class="row ${num(p.views) >= 10000 ? 'hit10k' : ''}"><span class="row-ico rank-n">${esc(p.urutan_grid)}</span><span class="row-main"><span class="t">${esc(p.tajuk_cover)}</span><span class="s"><i class="sw-dot" style="background:${katColor(p.kategori)}"></i>${esc(katLabel(p.kategori))}, ${esc(p.zaman)}, gaya ${esc(p.gaya === 'Lama' ? 'lama' : String(p.gaya).charAt(0))}</span></span><span class="row-amt money">${esc(full(p.views))}</span></div>`).join('')}</div>` : '<div class="empty">Tiada posting yang padan.</div>'}
+      ${all.length > ui.limit ? '<button class="btn ghost more" data-more>Tunjuk 100 lagi</button>' : ''}`;
+  }
+  function postsView() {
+    const ps = rows('posts');
+    const kats = [...new Set(ps.map((p) => p.kategori))].sort((a, b) => katLabel(a).localeCompare(katLabel(b)));
+    const zs = [...new Set(ps.map((p) => p.zaman))];
+    const opt = (v, l, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`;
+    return `<section class="section first"><div class="filters">
+      <label class="search">${icon('search')}<input class="input" id="q" type="search" placeholder="Cari tajuk cover" value="${esc(ui.q)}" autocomplete="off" aria-label="Cari tajuk cover"></label>
+      <div class="filter-row">
+        <select class="input" id="fKat" aria-label="Kategori">${opt('', 'Semua kategori', ui.kat)}${kats.map((k) => opt(k, katLabel(k), ui.kat)).join('')}</select>
+        <select class="input" id="fZaman" aria-label="Zaman">${opt('', 'Semua zaman', ui.zaman)}${zs.map((z) => opt(z, z, ui.zaman)).join('')}</select>
+        <select class="input" id="fSort" aria-label="Susun">${[['baru', 'Terbaru dulu'], ['lama', 'Terlama dulu'], ['tinggi', 'Views tertinggi'], ['rendah', 'Views terendah']].map(([v, l]) => opt(v, l, ui.sort)).join('')}</select>
+      </div></div><div id="postsList">${postsList()}</div></section>`;
+  }
+
+  function settingsView() {
+    return `<section class="section first settings">
+      <button class="link-btn back" data-go="home">${icon('back')}Kembali</button>
+      ${card('Sambungan', `<p class="muted">Data dibaca dari Google Sheet <b>Bangso TikTok DB</b> melalui Apps Script. Claude tambah satu minggu baru dalam Sheet tu setiap Isnin.</p>
+        <div class="kv"><span>Sync terakhir</span><b>${esc(store ? masa(store.at) : '—')}</b></div>
+        <div class="kv"><span>Minggu direkod</span><b>${esc(full(weeks().length))}</b></div>
+        <div class="kv"><span>Posting dalam senarai</span><b>${esc(full(rows('posts').length))}</b></div>
+        <div class="btn-col"><button class="btn" data-act="refresh">Muat semula data</button><button class="btn ghost" data-act="link">Copy link setup</button><button class="btn danger" data-act="logout">Putuskan sambungan</button></div>`)}
+    </section>`;
+  }
+
+  function setupView(msg = '') {
+    return `<section class="setup">
+      <h1>Sambung ke Sheet kau</h1>
+      <p>Ada <strong>link setup</strong>? Buka je link tu. Kalau tak, isi URL web app Apps Script dan token dari fungsi setup(). Data kekal dalam Google Sheet kau sendiri.</p>
+      <div class="form-grid">
+        <label>URL web app<input class="input" id="cfgUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"></label>
+        <label>Token<input class="input" id="cfgToken" type="password" placeholder="Token dari log setup()" autocomplete="off"></label>
+      </div>
+      <button class="btn" id="cfgGo">Sambung</button>
+      <p class="cfg-msg" id="cfgMsg" role="status">${esc(msg)}</p>
+    </section>`;
+  }
+
+  // ---------- render ----------
+  const TITLES = { home: 'Ringkasan', trend: 'Trend', content: 'Kandungan', shop: 'TikTok Shop', posts: 'Semua posting', settings: 'Settings' };
+  const VIEWS = { home: homeView, trend: trendView, content: contentView, shop: shopView, posts: postsView, settings: settingsView };
+  const app = $('#app'), view = $('#view');
+
+  function paintSync() {
+    const el = $('#syncState');
+    const t = calc('terkini')[0];
+    const cls = sync.state === 'error' ? 'error' : sync.state === 'loading' ? 'pending' : '';
+    const txt = sync.state === 'loading' ? 'Memuatkan...' : sync.state === 'error' ? `${sync.msg || 'Gagal muat'}, data ${store ? masa(store.at) : 'tiada'}` : store ? `Data minggu ${t ? t.julat : '—'}` : '';
+    el.className = 'sync-state ' + cls;
+    el.innerHTML = txt ? `<i class="dot"></i>${esc(txt)}` : '';
+    $('#sideFoot').textContent = store ? `Sync ${masa(store.at)}` : '';
+  }
+
+  function render() {
+    document.body.classList.toggle('private', !!ui.private);
+    $('#privacyBtn').innerHTML = icon(ui.private ? 'eyeOff' : 'eye');
+    $('#settingsBtn').innerHTML = icon('gear');
+    $('#refreshBtn').innerHTML = icon('refresh');
+    if (!cfg || !store) {
+      app.classList.add('setup-mode');
+      $('#pageTitle').textContent = 'bangso.';
+      view.innerHTML = setupView(cfg && !store ? 'Memuatkan data...' : '');
+      bindSetup();
+      paintSync();
+      return;
+    }
+    app.classList.remove('setup-mode');
+    if (!VIEWS[ui.tab]) ui.tab = 'home';
+    $$('.tab[data-tab]').forEach((b) => { const on = b.dataset.tab === ui.tab; b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    $('#pageTitle').textContent = TITLES[ui.tab];
+    charts = [];
+    view.innerHTML = VIEWS[ui.tab]();
+    drawCharts();
+    fitSegs();
+    paintSync();
+  }
+  // A label that does not fit its segment is hidden; the tooltip still carries it.
+  function fitSegs() { $$('.segbar i span').forEach((s) => { s.hidden = false; if (s.scrollWidth > s.parentElement.clientWidth - 6) s.hidden = true; }); }
+
+  function bindSetup() {
+    const go = $('#cfgGo');
+    if (!go) return;
+    go.onclick = async () => {
+      const url = $('#cfgUrl').value.trim(), token = $('#cfgToken').value.trim();
+      const msg = $('#cfgMsg');
+      if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { msg.textContent = 'URL mesti URL web app Apps Script (berakhir /exec).'; return; }
+      if (!token) { msg.textContent = 'Isi token dulu.'; return; }
+      msg.textContent = 'Menyambung...';
+      go.disabled = true;
+      const err = await connect({ url, token });
+      go.disabled = false;
+      if (err) msg.textContent = err;
+    };
+  }
+  async function connect(c) {
+    try {
+      const j = await api(c);
+      cfg = c; save(LS.cfg, cfg);
+      store = { data: j.data, at: j.serverTime || new Date().toISOString() }; save(LS.data, store);
+      memo = {}; sync = { state: 'ok', msg: '' };
+      render();
+      return '';
+    } catch (e) {
+      return /Unauthorized/.test(e.message) ? 'Token salah. Semak log setup() dalam Apps Script.' : `Gagal sambung: ${e.message}`;
+    }
+  }
+  const b64u = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const unb64u = (s) => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
+  const setupLink = () => `${location.origin}${location.pathname}#setup=${b64u(JSON.stringify({ u: cfg.url, t: cfg.token }))}`;
+
+  let toastT = 0;
+  function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2600); }
+
+  // ---------- events ----------
+  document.addEventListener('click', async (e) => {
+    const tab = e.target.closest('.tab[data-tab]');
+    if (tab) { ui.tab = tab.dataset.tab; saveUi(); render(); window.scrollTo(0, 0); return; }
+    const go = e.target.closest('[data-go]');
+    if (go) { ui.tab = go.dataset.go; saveUi(); render(); window.scrollTo(0, 0); return; }
+    const per = e.target.closest('[data-period]');
+    if (per) { ui.period = per.dataset.period; saveUi(); render(); return; }
+    if (e.target.closest('[data-more]')) { ui.limit += 100; $('#postsList').innerHTML = postsList(); return; }
+    const act = e.target.closest('[data-act]');
+    if (!act) return;
+    if (act.dataset.act === 'refresh') refresh(false);
+    if (act.dataset.act === 'link') {
+      const link = setupLink();
+      try { await navigator.clipboard.writeText(link); toast('Link setup dah copy. Simpan elok-elok, jangan share.'); }
+      catch (err) { window.prompt('Copy link setup ni. Jangan share, sesiapa ada link ni boleh buka data kau:', link); }
+    }
+    if (act.dataset.act === 'logout') {
+      localStorage.removeItem(LS.cfg); localStorage.removeItem(LS.data);
+      cfg = null; store = null; memo = {}; ui.tab = 'home'; render();
+    }
+  });
+  $('#privacyBtn').onclick = () => { ui.private = !ui.private; saveUi(); render(); };
+  $('#settingsBtn').onclick = () => { if (cfg && store) { ui.tab = 'settings'; render(); window.scrollTo(0, 0); } };
+  $('#refreshBtn').onclick = () => refresh(false);
+  document.addEventListener('input', (e) => { if (e.target.id === 'q') { ui.q = e.target.value; ui.limit = 60; $('#postsList').innerHTML = postsList(); } });
+  document.addEventListener('change', (e) => {
+    const id = e.target.id;
+    if (id === 'fKat') ui.kat = e.target.value;
+    else if (id === 'fZaman') ui.zaman = e.target.value;
+    else if (id === 'fSort') { ui.sort = e.target.value; saveUi(); }
+    else return;
+    ui.limit = 60;
+    $('#postsList').innerHTML = postsList();
+  });
+
+  // Tooltips: one floating box for every mark that carries data-tip-t.
+  const tip = $('#tip');
+  document.addEventListener('pointermove', (e) => {
+    const t = e.target.closest && e.target.closest('[data-tip-t]');
+    if (!t || ui.private) { tip.hidden = true; return; }
+    tip.replaceChildren();
+    const h = document.createElement('b'); h.textContent = t.dataset.tipT; tip.appendChild(h);
+    (t.dataset.tipV || '').split('\u0002').filter(Boolean).forEach((p) => {
+      const [k, v] = p.split('\u0001');
+      const r = document.createElement('span'); r.className = 'tip-r';
+      const a = document.createElement('span'); a.textContent = k;
+      const b = document.createElement('b'); b.textContent = v;
+      r.append(a, b); tip.appendChild(r);
+    });
+    tip.hidden = false;
+    const w = tip.offsetWidth, hh = tip.offsetHeight;
+    let x = e.clientX + 14, y = e.clientY - hh - 12;
+    if (x + w > window.innerWidth - 8) x = Math.max(8, e.clientX - w - 14);
+    if (y < 8) y = e.clientY + 18;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  });
+  document.addEventListener('pointerleave', () => { tip.hidden = true; });
+  window.addEventListener('scroll', () => { tip.hidden = true; }, { passive: true });
+
+  let lastW = window.innerWidth, rt = 0;
+  window.addEventListener('resize', () => {
+    if (window.innerWidth === lastW) return;
+    lastW = window.innerWidth;
+    clearTimeout(rt); rt = setTimeout(() => { drawCharts(); fitSegs(); }, 120);
+  });
+
+  // ---------- boot ----------
+  async function boot() {
+    const mm = location.hash.match(/^#setup=([A-Za-z0-9_-]+)$/);
+    if (mm) {
+      history.replaceState(null, '', location.pathname);
+      try {
+        const j = JSON.parse(unb64u(mm[1]));
+        render();
+        const msg = $('#cfgMsg'); if (msg) msg.textContent = 'Menyambung guna link setup...';
+        const err = await connect({ url: j.u, token: j.t });
+        if (err) { cfg = null; render(); const m2 = $('#cfgMsg'); if (m2) m2.textContent = `Link setup: ${err}`; } else toast('Bersambung guna link setup');
+        return;
+      } catch (e) { /* fall through to the normal boot */ }
+    }
+    render();
+    if (cfg) refresh(true);
+  }
+  window.addEventListener('hashchange', () => { if (/^#setup=/.test(location.hash)) location.reload(); });
+  window.addEventListener('online', () => refresh(true));
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+  boot();
+})();
