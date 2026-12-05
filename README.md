@@ -6,6 +6,8 @@ PWA affiliate TikTok @bangsoreview. Tiga soalan setiap minggu:
 2. **Buat** apa seterusnya: produk yang jual dengan video masih sikit, video yang patut diulang angle, kategori yang patut dihentikan.
 3. **Produk** mana yang betul-betul bayar sepanjang masa.
 
+Suis **Minggu / Bulan** di Minggu ni dan Produk. Mod bulan jumlahkan semua minggu yang tarikh akhirnya jatuh dalam bulan tu (followers ikut minggu terakhir), dan banding bulan ikut purata seminggu supaya bulan berjalan tak nampak jatuh. Graf mingguan tunjuk 26 minggu terkini, graf bulanan 24 bulan; jadual rekod simpan semua.
+
 Tab **Analisis** simpan analisis views, kategori, gaya, penonton dan TikTok Shop untuk strategi bulanan.
 
 Repo ni simpan kod sahaja. Angka disimpan dalam Google Sheet **Bangso TikTok DB**.

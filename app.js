@@ -18,13 +18,13 @@
   const hasCfg = () => !!(cfg && cfg.url && cfg.token);
   const validUrl = (u) => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u);
   let store = load(LS.data, null); // { data: {tab: rows}, at: ISO }
-  const ui = Object.assign({ tab: 'home', private: false, period: '7d', q: '', kat: '', zaman: '', sort: 'baru', limit: 60 }, load(LS.ui, {}));
+  const ui = Object.assign({ tab: 'home', mode: 'minggu', bulan: '', private: false, period: '7d', q: '', kat: '', zaman: '', sort: 'baru', limit: 60 }, load(LS.ui, {}));
   ui.limit = 60;
   let sync = { state: store ? 'ok' : 'idle', msg: '' };
   let memo = {};
   let charts = [];
 
-  const saveUi = () => save(LS.ui, { tab: ui.tab, private: ui.private, period: ui.period, sort: ui.sort });
+  const saveUi = () => save(LS.ui, { tab: ui.tab, mode: ui.mode, private: ui.private, period: ui.period, sort: ui.sort });
   const rows = (id) => {
     if (window.CALCS[id]) return calc(id);
     const d = store && store.data && store.data[id];
@@ -188,7 +188,7 @@
         s += `<line class="grid" x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}"/><text x="${L - 6}" y="${yy}" dy="0.35em" text-anchor="end">${esc(compact(v))}</text>`;
       }
       const every = Math.max(1, Math.ceil(46 / step));
-      r.forEach((x, i) => { if ((r.length - 1 - i) % every === 0) s += `<text x="${cx(i)}" y="${H - 6}" text-anchor="middle" class="${i === r.length - 1 ? 'cur' : ''}">${esc(pendek(x.minggu_akhir))}</text>`; });
+      r.forEach((x, i) => { if ((r.length - 1 - i) % every === 0) s += `<text x="${cx(i)}" y="${H - 6}" text-anchor="middle" class="${i === r.length - 1 ? 'cur' : ''}">${esc(x.label || pendek(x.minggu_akhir))}</text>`; });
       const last = r.length - 1;
       if (kind === 'line') {
         if (r.length > 1) s += `<path class="ln" d="${r.map((x, i) => (i ? 'L' : 'M') + cx(i) + ',' + y(num(x[key]))).join('')}"/>`;
@@ -269,6 +269,16 @@
   const income = (w) => (ok(w.komisen_rm) || ok(w.rewards_rm) ? (num(w.komisen_rm) || 0) + (num(w.rewards_rm) || 0) : null);
   const weeks = () => rows('mingguan').slice().sort((a, b) => String(a.minggu_akhir).localeCompare(String(b.minggu_akhir))).map((w) => ({ ...w, pendapatan_rm: income(w) }));
   const tetapan = (k) => (rows('tetapan').find((x) => x.kunci === k) || {}).nilai;
+  const months = () => bangsoBulan(weeks());
+  // Bulan dipilih: ui.bulan ('YYYY-MM'), atau bulan terkini bila kosong / tiada dalam data.
+  const bulanDipilih = (ms) => (ms.find((x) => x.bulan === ui.bulan) || ms[ms.length - 1] || null);
+  const modeBar = (withMonth, firstLabel = 'Minggu') => {
+    const ms = months();
+    const cur = bulanDipilih(ms);
+    const seg = `<div class="seg mode" role="group" aria-label="Paparan">${[['minggu', firstLabel], ['bulan', 'Bulan']].map(([v, l]) => `<button data-mode="${v}" class="${ui.mode === v ? 'on' : ''}" aria-pressed="${ui.mode === v}">${l}</button>`).join('')}</div>`;
+    const pick = withMonth && ui.mode === 'bulan' && ms.length ? `<select class="input month-select" id="fBulan" aria-label="Bulan">${ms.slice().reverse().map((x) => `<option value="${esc(x.bulan)}" ${cur && x.bulan === cur.bulan ? 'selected' : ''}>${esc(x.julat)}</option>`).join('')}</select>` : '';
+    return `<div class="mode-bar">${seg}${pick}</div>`;
+  };
   const ubahPct = (a, b) => (ok(a) && ok(b) && num(b) !== 0 ? ((num(a) - num(b)) / Math.abs(num(b))) * 100 : null);
 
   // ---------- nota ----------
@@ -291,6 +301,10 @@
 
   // ---------- views ----------
   function homeView() {
+    return modeBar(true) + (ui.mode === 'bulan' ? bulanView() : mingguView());
+  }
+
+  function mingguView() {
     const w = weeks();
     const t = w[w.length - 1] || {}, prev = w[w.length - 2] || {};
     const tk = calc('terkini')[0] || {};
@@ -310,8 +324,9 @@
     const seg = `<div class="seg period" role="group" aria-label="Tempoh">${[['7d', '7 hari'], ['28d', '28 hari'], ['365d', '365 hari']].map(([v, l]) => `<button data-period="${v}" class="${ui.period === v ? 'on' : ''}" aria-pressed="${ui.period === v}">${l}</button>`).join('')}</div>`;
     const delta = (v) => (ok(v) ? `${pill(v)} vs tempoh sebelum` : '');
     const akaunSec = section('Prestasi akaun', esc(akaun.julat || ''), `${seg}<div class="stat-grid">${stat('Views', compact(akaun.views), delta(akaun.views_ubah_pct))}${stat('Likes', compact(akaun.likes))}${stat('Komen', compact(akaun.komen))}${stat('Share', compact(akaun.share))}${stat('Profile views', compact(akaun.profile_views))}${stat('Anggaran rewards', rm2(akaun.rewards_rm), delta(akaun.rewards_ubah_pct))}</div>`);
-    const c = (title, key, fmt, kind) => card(title, chart(weekChart(w, key, fmt, kind)));
-    const trend = section('Trend setiap minggu', w.length < 2 ? 'Baru satu minggu direkod. Garis trend mula nampak selepas kemas kini Isnin depan.' : `${w.length} minggu direkod. Bar biru ialah minggu terkini.`,
+    const w26 = w.slice(-26);
+    const c = (title, key, fmt, kind) => card(title, chart(weekChart(w26, key, fmt, kind)));
+    const trend = section('Trend setiap minggu', w.length < 2 ? 'Baru satu minggu direkod. Garis trend mula nampak selepas kemas kini Isnin depan.' : `${w.length} minggu direkod${w.length > 26 ? ', graf tunjuk 26 minggu terkini' : ''}. Bar biru ialah minggu terkini.`,
       `<div class="grid-2">${c('Pendapatan', 'pendapatan_rm', rmk, 'bar')}${c('Video dipost', 'video_dipost', full, 'bar')}${c('Views', 'views', compact, 'bar')}${c('Followers', 'followers', full, 'line')}</div>`);
     const rekod = section('Rekod akaun setiap minggu', 'Terbaru di atas. Tarikh ialah hari akhir minggu. Dibaca dari TikTok Studio dan TikTok Shop setiap Isnin.', `<div class="card flush">${table([
       { h: 'Minggu', get: (r) => pendek(r.minggu_akhir) },
@@ -326,6 +341,44 @@
       { h: 'Pendapatan', n: 1, get: (r) => rm2(r.pendapatan_rm) },
     ], w.slice().reverse())}</div>`);
     return hero + akaunSec + trend + rekod;
+  }
+
+  function bulanView() {
+    const ms = months();
+    if (!ms.length) return '<div class="empty">Belum ada minggu direkod.</div>';
+    const cur = bulanDipilih(ms);
+    const i = ms.indexOf(cur), prev = ms[i - 1] || {};
+    const sasaran = num(tetapan('sasaran_video_seminggu'));
+    const terkini = i === ms.length - 1;
+    const vsP = (a, b) => (ok(ubahPct(a, b)) ? `${pill(ubahPct(a, b))} purata seminggu vs ${esc(prev.julat)}` : (i === 0 ? 'bulan pertama direkod' : ''));
+    const hero = `<section class="hero">
+      <div class="hero-top"><div><span class="eyebrow">Pendapatan ${esc(cur.julat)}</span><h2 class="money">${esc(rm2(cur.pendapatan_rm))}</h2><p>${esc(full(cur.minggu))} minggu direkod${terkini ? ' (bulan berjalan)' : ''} · purata ${m(rm2(cur.purata_pendapatan))} seminggu · komisen ${m(rm2(cur.komisen_rm))} + rewards ${m(rm2(cur.rewards_rm))}</p></div><span class="live-chip"><i></i>@bangsoreview</span></div>
+      <div class="kpi-grid">
+        <div class="kpi"><span class="kpi-label">Video dipost</span><span class="kpi-value money">${esc(ok(cur.video_dipost) ? full(cur.video_dipost) : '—')}${ok(sasaran) ? `<small> / ${esc(full(sasaran * cur.minggu))}</small>` : ''}</span><span class="kpi-sub">${ok(cur.video_dipost) ? (cur.video_lengkap ? `purata ${full(cur.video_dipost / cur.minggu)} seminggu` : 'ada minggu belum direkod') : 'Belum direkod'}</span></div>
+        <div class="kpi"><span class="kpi-label">RM setiap video</span><span class="kpi-value money">${esc(ok(cur.rm_per_video) ? rm2(cur.rm_per_video) : '—')}</span><span class="kpi-sub">${ok(cur.rm_per_video) && ok(prev.rm_per_video) ? `${pill(ubahPct(cur.rm_per_video, prev.rm_per_video))} vs ${esc(prev.julat)}` : ok(cur.rm_per_video) ? '' : 'Perlu bilangan video'}</span></div>
+        <div class="kpi"><span class="kpi-label">Views</span><span class="kpi-value money">${esc(compact(cur.views))}</span><span class="kpi-sub">${vsP(cur.purata_views, prev.purata_views)}</span></div>
+        <div class="kpi"><span class="kpi-label">Followers</span><span class="kpi-value money">${esc(full(cur.followers))}</span><span class="kpi-sub">${ok(cur.followers) && ok(prev.followers) ? `${pill(num(cur.followers) - num(prev.followers), signed)} sepanjang bulan` : 'akhir bulan'}</span></div>
+      </div>
+      ${ok(ubahPct(cur.purata_pendapatan, prev.purata_pendapatan)) ? `<p class="hero-note">Pendapatan ${vsP(cur.purata_pendapatan, prev.purata_pendapatan)}</p>` : ''}</section>`;
+    const m24 = ms.slice(-24);
+    const c = (title, key, fmt, kind) => card(title, chart(weekChart(m24, key, fmt, kind)));
+    const trend = section('Trend setiap bulan', ms.length < 2 ? 'Baru satu bulan direkod. Garis trend mula nampak bulan depan.' : `${ms.length} bulan direkod${ms.length > 24 ? ', graf tunjuk 24 bulan terkini' : ''}. Bulan berjalan belum lengkap.`,
+      `<div class="grid-2">${c('Pendapatan', 'pendapatan_rm', rmk, 'bar')}${c('Purata pendapatan seminggu', 'purata_pendapatan', rmk, 'bar')}${c('Video dipost', 'video_dipost', full, 'bar')}${c('Views', 'views', compact, 'bar')}${c('Followers akhir bulan', 'followers', full, 'line')}${c('GMV', 'gmv_rm', rmk, 'bar')}</div>`);
+    const rekod = section('Rekod akaun setiap bulan', 'Terbaru di atas. Minggu dikira dalam bulan tarikh akhirnya.', `<div class="card flush">${table([
+      { h: 'Bulan', get: (r) => r.julat },
+      { h: 'Minggu', n: 1, get: (r) => full(r.minggu) },
+      { h: 'Views', n: 1, get: (r) => compact(r.views) },
+      { h: 'Followers', n: 1, get: (r) => full(r.followers) },
+      { h: 'Likes', n: 1, get: (r) => compact(r.likes) },
+      { h: 'Komen', n: 1, get: (r) => full(r.komen) },
+      { h: 'Share', n: 1, get: (r) => full(r.share) },
+      { h: 'Video', n: 1, get: (r) => full(r.video_dipost) },
+      { h: 'GMV', n: 1, get: (r) => rmk(r.gmv_rm) },
+      { h: 'Komisen', n: 1, get: (r) => rmk(r.komisen_rm) },
+      { h: 'Rewards', n: 1, get: (r) => rmk(r.rewards_rm) },
+      { h: 'Pendapatan', n: 1, get: (r) => rm2(r.pendapatan_rm) },
+    ], ms.slice().reverse(), (r) => (r.bulan === cur.bulan ? 'hl' : ''))}</div>`);
+    return hero + trend + rekod;
   }
 
   // ---------- buat seterusnya ----------
@@ -372,10 +425,13 @@
 
   // ---------- produk ----------
   function produkView() {
-    const pr = calc('produk_ringkas');
-    const kadar = bangsoKadar(rows('mingguan'));
+    const ms = months();
+    const cur = ui.mode === 'bulan' ? bulanDipilih(ms) : null;
+    const inMonth = (r) => cur && String(r.minggu_akhir).slice(0, 7) === cur.bulan;
+    const pr = cur ? bangsoProduk(rows('produk_mingguan').filter(inMonth), rows('produk_info'), rows('posts'), rows('mingguan').filter(inMonth)) : calc('produk_ringkas');
+    const kadar = bangsoKadar(cur ? rows('mingguan').filter(inMonth) : rows('mingguan'));
     const tiada = pr.filter((r) => !r.ada_kata_kunci).length;
-    return section('Semua produk', `Komisen ialah anggaran: GMV x kadar komisen keseluruhan (${ok(kadar) ? pct(kadar * 100) : '—'}). Bilangan video dikira ikut kata kunci dalam tab produk_info${tiada ? `, ${tiada} produk belum ada kata kunci` : ''}.`,
+    return modeBar(true, 'Semua') + section(cur ? `Produk ${cur.julat}` : 'Semua produk, sepanjang masa', `Komisen ialah anggaran: GMV x kadar komisen keseluruhan (${ok(kadar) ? pct(kadar * 100) : '—'}). Bilangan video dikira ikut kata kunci dalam tab produk_info${tiada ? `, ${tiada} produk belum ada kata kunci` : ''}.`,
       `<div class="card flush">${table([
         { h: 'Produk', html: (r) => `${esc(r.produk)}${r.kategori ? `<br><span class="sub">${esc(katLabel(r.kategori))}</span>` : ''}` },
         { h: 'GMV', n: 1, get: (r) => rmk(r.gmv) },
@@ -583,6 +639,8 @@
     if (tab) { ui.tab = tab.dataset.tab; saveUi(); render(); window.scrollTo(0, 0); return; }
     const go = e.target.closest('[data-go]');
     if (go) { ui.tab = go.dataset.go; saveUi(); render(); window.scrollTo(0, 0); return; }
+    const md = e.target.closest('[data-mode]');
+    if (md) { ui.mode = md.dataset.mode; saveUi(); render(); return; }
     const per = e.target.closest('[data-period]');
     if (per) { ui.period = per.dataset.period; saveUi(); render(); return; }
     if (e.target.closest('[data-more]')) { ui.limit += 100; $('#postsList').innerHTML = postsList(); return; }
@@ -609,6 +667,7 @@
   document.addEventListener('input', (e) => { if (e.target.id === 'q') { ui.q = e.target.value; ui.limit = 60; $('#postsList').innerHTML = postsList(); } });
   document.addEventListener('change', (e) => {
     const id = e.target.id;
+    if (id === 'fBulan') { ui.bulan = e.target.value; render(); return; }
     if (id === 'fKat') ui.kat = e.target.value;
     else if (id === 'fZaman') ui.zaman = e.target.value;
     else if (id === 'fSort') { ui.sort = e.target.value; saveUi(); }

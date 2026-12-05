@@ -202,7 +202,11 @@ dash.calc('produk_ringkas', {
   inputs: ['produk_mingguan', 'produk_info', 'posts', 'mingguan'],
   title: 'Produk',
   description: 'Setiap produk: GMV dan unit semua minggu direkod, GMV 4 minggu terkini, anggaran komisen (GMV x kadar komisen keseluruhan), bilangan video ikut kata kunci tajuk, dan minggu terakhir ada jualan.',
-  fn: (pm, info, posts, mingguan) => {
+  fn: (pm, info, posts, mingguan) => window.bangsoProduk(pm, info, posts, mingguan),
+});
+
+window.bangsoProduk = (pm, info, posts, mingguan) => {
+  {
     const minggu = [...new Set(pm.map((r) => String(r.minggu_akhir)))].sort();
     const akhir4 = new Set(minggu.slice(-4));
     const kadar = bangsoKadar(mingguan);
@@ -235,8 +239,33 @@ dash.calc('produk_ringkas', {
         minggu_direkod: minggu.length,
       };
     }).sort((a, b) => b.gmv - a.gmv);
-  },
-});
+  }
+};
+
+// Gabung minggu ikut bulan (bulan = bulan tarikh akhir minggu). Angka aliran dijumlah, followers ambil minggu terakhir.
+const BULAN_PENUH = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
+const BULAN_PENDEK = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
+window.bangsoBulan = (weeks) => {
+  const SUM = ['views', 'likes', 'komen', 'share', 'profile_views', 'rewards_rm', 'komisen_rm', 'gmv_rm', 'item', 'impression', 'klik', 'pembeli', 'video_dipost', 'pendapatan_rm'];
+  const has = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(+v);
+  const by = {};
+  weeks.forEach((w) => { const k = String(w.minggu_akhir).slice(0, 7); (by[k] = by[k] || []).push(w); });
+  return Object.keys(by).sort().map((k) => {
+    const ws = by[k].sort((a, b) => String(a.minggu_akhir).localeCompare(String(b.minggu_akhir)));
+    const [y, mo] = k.split('-').map(Number);
+    const o = { bulan: k, minggu_akhir: ws[ws.length - 1].minggu_akhir, julat: `${BULAN_PENUH[mo - 1]} ${y}`, label: `${BULAN_PENDEK[mo - 1]} ${String(y).slice(2)}`, minggu: ws.length };
+    SUM.forEach((f) => { const v = ws.filter((w) => has(w[f])); o[f] = v.length ? Math.round(v.reduce((t, w) => t + +w[f], 0) * 100) / 100 : null; });
+    const last = ws.filter((w) => has(w.followers)).pop();
+    o.followers = last ? +last.followers : null;
+    const vw = ws.filter((w) => has(w.video_dipost) && +w.video_dipost > 0 && has(w.pendapatan_rm));
+    const vids = vw.reduce((t, w) => t + +w.video_dipost, 0);
+    o.rm_per_video = vids ? Math.round((vw.reduce((t, w) => t + +w.pendapatan_rm, 0) / vids) * 100) / 100 : null;
+    o.video_lengkap = ws.every((w) => has(w.video_dipost));
+    o.purata_pendapatan = has(o.pendapatan_rm) ? Math.round((o.pendapatan_rm / ws.length) * 100) / 100 : null;
+    o.purata_views = has(o.views) ? Math.round(o.views / ws.length) : null;
+    return o;
+  });
+};
 
 dash.calc('video_jual', {
   inputs: ['video_mingguan'],
