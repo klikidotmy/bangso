@@ -1,4 +1,4 @@
-const CACHE = 'bangso-v1.3.0';
+const CACHE = 'bangso-v1.3.1';
 const SHELL = ['./', 'index.html', 'styles.css', 'bangso.css', 'calcs.js', 'app.js', 'manifest.webmanifest', 'icons/bangso-192.png', 'icons/bangso-512.png', 'icons/bangso-touch-180.png'];
 
 self.addEventListener('install', (e) => {
@@ -24,7 +24,10 @@ self.addEventListener('fetch', (e) => {
   }
   // App shell: network first so updates arrive, cache when offline.
   if (url.origin === location.origin) {
-    e.respondWith(fetch(req, { cache: 'no-cache' }).then((res) => {
+    // A navigation Request cannot be re-fetched with a RequestInit (Chrome throws), which used to drop every
+    // page load into the cached shell; fetch navigations by URL instead.
+    const fresh = req.mode === 'navigate' ? fetch(url.href, { cache: 'no-cache' }) : fetch(req, { cache: 'no-cache' });
+    e.respondWith(fresh.then((res) => {
       const copy = res.clone();
       caches.open(CACHE).then((c) => c.put(req, copy));
       return res;
