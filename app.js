@@ -8,12 +8,8 @@
   const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage full or blocked */ } };
 
-  // Dua cara baca Sheet "Bangso TikTok DB":
-  // 1. API Apps Script bertoken (cfg disimpan dalam peranti ni). Sheet boleh kekal private.
-  // 2. Sandaran sementara: setiap tab dibaca sebagai CSV, hanya jalan selagi Sheet dikongsi "sesiapa ada link".
-  //    Buang SHEET dan tab() bila semua peranti dah guna token.
-  const SHEET = '1u5MpZnLLsXm6Iq1MkXQB4_mzg5eVryrwbeS49hmlk0E';
-  const TABS = ['mingguan', 'akaun', 'ringkasan', 'shop', 'produk', 'video_gmv', 'trafik', 'demografi', 'top_followers', 'posts', 'nota', 'produk_mingguan', 'video_mingguan', 'produk_info', 'tetapan', 'harian', 'video_teratas', 'aktiviti_followers', 'followers_profil'];
+  // Data dibaca dari Sheet "Bangso TikTok DB" (Restricted) melalui API Apps Script bertoken.
+  // URL /exec dan token disimpan dalam setiap peranti, tidak dalam repo.
   let cfg = load(LS.cfg, null); // { url, token }
   const hasCfg = () => !!(cfg && cfg.url && cfg.token);
   const validUrl = (u) => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u);
@@ -89,40 +85,6 @@
   $$('[data-icon]').forEach((s) => { s.outerHTML = icon(s.dataset.icon); });
 
   // ---------- api ----------
-  function parseCsv(t) {
-    const out = []; let row = [], f = '', q = false;
-    for (let i = 0; i < t.length; i++) {
-      const c = t[i];
-      if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
-      else if (c === '"') q = true;
-      else if (c === ',') { row.push(f); f = ''; }
-      else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(f); out.push(row); row = []; f = ''; }
-      else f += c;
-    }
-    if (f !== '' || row.length) { row.push(f); out.push(row); }
-    return out;
-  }
-  const cell = (v) => {
-    v = v.trim();
-    if (v === '') return null;
-    if (/^-?\d+(\.\d+)?$/.test(v)) return +v;
-    const d = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-    if (d) return `${d[3]}-${d[1].padStart(2, '0')}-${d[2].padStart(2, '0')}`;
-    return v;
-  };
-  async function tab(name) {
-    const res = await fetch(`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(name)}`, { cache: 'no-store' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const t = await res.text();
-    if (/^\s*</.test(t)) throw new Error('Sheet belum dibuka untuk "sesiapa ada link"');
-    const [head = [], ...body] = parseCsv(t);
-    const keys = head.map((h) => h.trim());
-    return body.filter((r) => r.some((c) => c.trim() !== '')).map((r) => {
-      const o = {};
-      keys.forEach((k, i) => { if (k) o[k] = cell(r[i] == null ? '' : r[i]); });
-      return o;
-    });
-  }
   async function viaToken() {
     const res = await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'bootstrap', token: cfg.token }), cache: 'no-store', redirect: 'follow' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -132,11 +94,8 @@
     return { data: j.data || {}, serverTime: j.serverTime };
   }
   async function api() {
-    if (hasCfg()) return viaToken();
-    const lists = await Promise.all(TABS.map(tab));
-    const data = {};
-    TABS.forEach((n, i) => { data[n] = lists[i]; });
-    return { data, serverTime: new Date().toISOString() };
+    if (!hasCfg()) throw new Error('Peranti ni belum disambung');
+    return viaToken();
   }
   async function refresh(quiet) {
     sync = { state: 'loading', msg: '' };
@@ -552,7 +511,7 @@
     return `<section class="section first settings">
       <button class="link-btn back" data-go="home">${icon('back')}Kembali</button>
       ${card('Sambungan', `<p class="muted">Data dibaca dari Google Sheet <b>Bangso TikTok DB</b>. Claude tambah satu minggu baru dalam Sheet tu setiap Isnin.</p>
-        <div class="kv"><span>Cara baca</span><b>${hasCfg() ? 'Apps Script bertoken' : 'CSV terbuka (sementara)'}</b></div>
+        <div class="kv"><span>Cara baca</span><b>${hasCfg() ? 'Apps Script bertoken' : 'Belum disambung'}</b></div>
         <div class="kv"><span>Sync terakhir</span><b>${esc(store ? masa(store.at) : '—')}</b></div>
         <div class="kv"><span>Minggu direkod</span><b>${esc(full(weeks().length))}</b></div>
         <div class="kv"><span>Posting dalam senarai</span><b>${esc(full(rows('posts').length))}</b></div>
@@ -563,7 +522,7 @@
   }
 
   function tokenForm() {
-    return `<p class="muted">${hasCfg() ? 'Peranti ni dah guna token. Sheet boleh kekal private.' : 'Tampal URL web app Apps Script (berakhir dengan /exec) dan token dari Execution log. Lepas semua peranti guna token, tutup perkongsian link Sheet.'}</p>
+    return `<p class="muted">${hasCfg() ? 'Peranti ni dah guna token. Sheet boleh kekal private.' : 'Tampal URL web app Apps Script (berakhir dengan /exec) dan token dari Execution log (Apps Script, jalankan fungsi setup).'}</p>
       <form class="token-form" data-form="token">
         <label class="fld"><span>URL web app</span><input class="input" name="url" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(hasCfg() ? cfg.url : '')}"></label>
         <label class="fld"><span>Token</span><input class="input" name="token" type="password" autocomplete="off" placeholder="${hasCfg() ? 'Disimpan. Isi untuk tukar.' : 'Token 24 aksara'}"></label>
@@ -576,7 +535,7 @@
     const err = sync.state === 'error';
     return `<section class="setup">
       <h1>${err ? 'Data tak dapat dimuatkan' : 'Memuatkan data...'}</h1>
-      <p>${err ? esc(sync.msg) + '. Cuba lagi sekejap lagi.' : 'Membaca angka terkini dari Google Sheet.'}</p>
+      <p>${err ? esc(sync.msg) + (hasCfg() ? '. Cuba lagi sekejap lagi.' : '. Sambung dengan URL dan token di bawah.') : 'Membaca angka terkini dari Google Sheet.'}</p>
       ${err ? '<button class="btn" data-act="refresh">Cuba lagi</button>' : ''}
       ${err ? `<div class="card setup-card">${tokenForm()}</div>` : ''}
     </section>`;

@@ -14,8 +14,9 @@ Repo ni simpan kod sahaja. Angka disimpan dalam Google Sheet **Bangso TikTok DB*
 
 ## Cara app baca Sheet
 
-1. **API Apps Script bertoken (utama).** `apps-script/Code.gs` dipasang pada Sheet dan dideploy sebagai web app. URL `/exec` dan token disimpan dalam setiap peranti (Settings > Sambungan bertoken, atau link `#setup=URL|TOKEN`). Sheet boleh kekal **Restricted**.
-2. **CSV terbuka (sandaran sementara).** Kalau peranti belum ada token, app baca setiap tab melalui endpoint `gviz`. Ini hanya jalan bila Sheet dikongsi "Anyone with the link", dan bermaksud sesiapa yang ada ID Sheet (ada dalam repo public ni) boleh baca semua angka termasuk RM. Tutup perkongsian Sheet sebaik semua peranti guna token, kemudian buang `SHEET` dan `tab()` dari `app.js`.
+App baca Sheet melalui **API Apps Script bertoken** sahaja. `apps-script/Code.gs` dipasang pada Sheet (projek Apps Script "bangso. API", akaun bangsoreview) dan dideploy sebagai web app. URL `/exec` dan token disimpan dalam setiap peranti (Settings > Sambungan bertoken, atau link `#setup=URL|TOKEN`), tidak dalam repo. Sheet kekal **Restricted**; akaun bangsoreview ada akses Editor supaya API boleh baca.
+
+Peranti baru: jalankan fungsi `setup` dalam Apps Script untuk lihat token, kemudian tampal dalam Settings. Kalau token bocor, jalankan `rotateToken` dan sambung semula setiap peranti.
 
 ## Struktur Sheet
 

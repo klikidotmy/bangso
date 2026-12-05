@@ -1,4 +1,4 @@
-const CACHE = 'bangso-v1.6.0';
+const CACHE = 'bangso-v1.7.0';
 const SHELL = ['./', 'index.html', 'styles.css', 'bangso.css', 'calcs.js', 'app.js', 'manifest.webmanifest', 'icons/bangso-192.png', 'icons/bangso-512.png', 'icons/bangso-touch-180.png'];
 
 self.addEventListener('install', (e) => {
