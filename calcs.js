@@ -247,24 +247,47 @@ window.bangsoProduk = (pm, info, posts, mingguan) => {
 // Gabung minggu ikut bulan (bulan = bulan tarikh akhir minggu). Angka aliran dijumlah, followers ambil minggu terakhir.
 const BULAN_PENUH = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
 const BULAN_PENDEK = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
-window.bangsoBulan = (weeks) => {
-  const SUM = ['views', 'likes', 'komen', 'share', 'profile_views', 'rewards_rm', 'komisen_rm', 'gmv_rm', 'item', 'impression', 'klik', 'pembeli', 'video_dipost', 'pendapatan_rm'];
+window.bangsoBulan = (weeks, harian = []) => {
+  // Prestasi akaun (views, likes, komen, share, profile views, followers, penonton) dari data harian TikTok Studio bila ada;
+  // komisen, GMV, item dan video dari rekod mingguan.
+  const WK = ['rewards_rm', 'komisen_rm', 'gmv_rm', 'item', 'impression', 'klik', 'pembeli', 'video_dipost', 'pendapatan_rm'];
+  const AKAUN = ['views', 'likes', 'komen', 'share', 'profile_views'];
   const has = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(+v);
-  const by = {};
-  weeks.forEach((w) => { const k = String(w.minggu_akhir).slice(0, 7); (by[k] = by[k] || []).push(w); });
-  return Object.keys(by).sort().map((k) => {
-    const ws = by[k].sort((a, b) => String(a.minggu_akhir).localeCompare(String(b.minggu_akhir)));
+  const sum = (rows, f) => { const v = rows.filter((r) => has(r[f])); return v.length ? Math.round(v.reduce((t, r) => t + +r[f], 0) * 100) / 100 : null; };
+  const wBy = {}, dBy = {};
+  weeks.forEach((w) => { const k = String(w.minggu_akhir).slice(0, 7); (wBy[k] = wBy[k] || []).push(w); });
+  harian.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d.tarikh))).forEach((d) => { const k = String(d.tarikh).slice(0, 7); (dBy[k] = dBy[k] || []).push(d); });
+  return [...new Set(Object.keys(wBy).concat(Object.keys(dBy)))].sort().map((k) => {
+    const ws = (wBy[k] || []).sort((a, b) => String(a.minggu_akhir).localeCompare(String(b.minggu_akhir)));
+    const ds = (dBy[k] || []).sort((a, b) => String(a.tarikh).localeCompare(String(b.tarikh)));
     const [y, mo] = k.split('-').map(Number);
-    const o = { bulan: k, minggu_akhir: ws[ws.length - 1].minggu_akhir, julat: `${BULAN_PENUH[mo - 1]} ${y}`, label: `${BULAN_PENDEK[mo - 1]} ${String(y).slice(2)}`, minggu: ws.length };
-    SUM.forEach((f) => { const v = ws.filter((w) => has(w[f])); o[f] = v.length ? Math.round(v.reduce((t, w) => t + +w[f], 0) * 100) / 100 : null; });
-    const last = ws.filter((w) => has(w.followers)).pop();
-    o.followers = last ? +last.followers : null;
+    const hariBulan = new Date(y, mo, 0).getDate();
+    const lastW = ws.length ? String(ws[ws.length - 1].minggu_akhir) : '', lastD = ds.length ? String(ds[ds.length - 1].tarikh) : '';
+    const o = { bulan: k, minggu_akhir: lastD > lastW ? lastD : lastW, julat: `${BULAN_PENUH[mo - 1]} ${y}`, label: `${BULAN_PENDEK[mo - 1]} ${String(y).slice(2)}`, minggu: ws.length, hari: ds.length, hari_bulan: hariBulan, sumber_akaun: ds.length ? 'harian' : 'mingguan' };
+    WK.forEach((f) => { o[f] = sum(ws, f); });
+    if (ds.length) {
+      AKAUN.forEach((f) => { o[f] = sum(ds, f); });
+      const lf = ds.filter((d) => has(d.followers));
+      o.followers = lf.length ? +lf[lf.length - 1].followers : null;
+      o.followers_mula = lf.length ? +lf[0].followers - (has(lf[0].followers_ubah) ? +lf[0].followers_ubah : 0) : null;
+      const pv = ds.filter((d) => has(d.penonton));
+      o.penonton_sehari = pv.length ? Math.round(pv.reduce((t, d) => t + +d.penonton, 0) / pv.length) : null;
+      o.penonton_baru_pct = pv.length ? Math.round((1000 * pv.reduce((t, d) => t + (+d.penonton_baru || 0), 0)) / pv.reduce((t, d) => t + +d.penonton, 0)) / 10 : null;
+      o.purata_views = has(o.views) ? Math.round((o.views / ds.length) * 7) : null; // purata seminggu
+      o.lengkap = ds[0].tarikh.slice(8) === '01' && Number(lastD.slice(8)) === hariBulan;
+    } else {
+      AKAUN.forEach((f) => { o[f] = sum(ws, f); });
+      const last = ws.filter((w) => has(w.followers)).pop();
+      o.followers = last ? +last.followers : null;
+      o.purata_views = has(o.views) && ws.length ? Math.round(o.views / ws.length) : null;
+      const d = new Date(lastW + 'T00:00:00'); d.setDate(d.getDate() + 7);
+      o.lengkap = d.getMonth() + 1 !== mo;
+    }
     const vw = ws.filter((w) => has(w.video_dipost) && +w.video_dipost > 0 && has(w.pendapatan_rm));
     const vids = vw.reduce((t, w) => t + +w.video_dipost, 0);
     o.rm_per_video = vids ? Math.round((vw.reduce((t, w) => t + +w.pendapatan_rm, 0) / vids) * 100) / 100 : null;
-    o.video_lengkap = ws.every((w) => has(w.video_dipost));
-    o.purata_pendapatan = has(o.pendapatan_rm) ? Math.round((o.pendapatan_rm / ws.length) * 100) / 100 : null;
-    o.purata_views = has(o.views) ? Math.round(o.views / ws.length) : null;
+    o.video_lengkap = ws.length > 0 && ws.every((w) => has(w.video_dipost));
+    o.purata_pendapatan = has(o.pendapatan_rm) && ws.length ? Math.round((o.pendapatan_rm / ws.length) * 100) / 100 : null;
     return o;
   });
 };

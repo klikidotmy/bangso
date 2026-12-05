@@ -34,6 +34,10 @@ Setiap tab jadi satu senarai dalam app. Baris 1 ialah nama lajur.
 | video_mingguan | **Tambah, jangan timpa.** Satu baris setiap video GMV setiap minggu: `minggu_akhir`, `video`, `produk`, `gmv_rm`, `views` |
 | produk_info | Satu baris setiap produk: `produk` (nama sama macam produk_mingguan), `kategori`, `kata_kunci` (dipisah `\|`, dipadan dengan tajuk cover untuk kira bilangan video) |
 | tetapan | `kunci`, `nilai`: `sasaran_video_seminggu` |
+| harian | Satu baris sehari dari export TikTok Studio: `tarikh`, `views`, `profile_views`, `likes`, `komen`, `share`, `followers`, `followers_ubah`, `penonton`, `penonton_baru`. Tambah hari baru, jangan ulang tarikh yang dah ada |
+| video_teratas | Video teratas sepanjang masa dari export Content: `dikemaskini`, `tajuk`, `link`, `tarikh_post` (dikira dari ID video), `views`, `likes`, `komen`, `share`. Timpa setiap kali export baru |
+| aktiviti_followers | Purata followers aktif ikut jam (`jam`, `aktif_purata`, `tempoh`). Timpa |
+| followers_profil | `jenis` (jantina / negara), `label`, `pct`, `dikemaskini`. Timpa |
 | nota | Kesimpulan dan langkah seterusnya di skrin Ringkasan: `bahagian` (kesimpulan / langkah), `urutan`, `teks`, `tarikh` |
 
 ### Peraturan zaman dan kategori
@@ -46,6 +50,12 @@ Setiap tab jadi satu senarai dalam app. Baris 1 ialah nama lajur.
 `teks` boleh guna `**tebal**` dan token yang diganti dengan angka terkini: `{baru}`, `{carian}`, `{ringkas.<lajur>}`, `{ring.<lajur>}` (tab ringkasan), `{kat10.<KATEGORI>}`, `{median.<KATEGORI>}`, `{gaya.<KOD>.<KATEGORI>}`. Token yang tak dikenali jadi `—`. Ayat yang bukan angka (cth. nama video dalam 10 teratas) tak dikemas kini sendiri: kemas kini baris dan `tarikh` bila analisis berubah.
 
 Data dikemas kini setiap Isnin oleh tugas berjadual Claude yang membaca TikTok Studio dan TikTok Shop melalui iPhone Mirroring.
+
+### Import export TikTok Studio
+
+Export Overview, Followers, Viewers dan Content (365 hari) boleh diimport terus ke tab harian, video_teratas, aktiviti_followers dan followers_profil. Nota: tarikh dalam CSV takde tahun (kira dari susunan, mula dari tarikh dalam nama fail Overview), dan **Viewers.csv dilabel sehari lewat** berbanding Overview (lonjakan sentiasa muncul hari berikutnya), jadi anjak tarikh penonton ke belakang sehari. Tarikh post video dikira dari ID video (`id >> 32` = saat Unix).
+
+Bulanan: prestasi akaun (views, likes, komen, share, profile views, followers, penonton) dikira dari tab harian bila ada; komisen, GMV, item dan video dari mingguan.
 
 ### Kontrak tugas Isnin
 
