@@ -2,11 +2,11 @@
 
 PWA affiliate TikTok @bangsoreview. Tiga soalan setiap minggu:
 
-1. **Minggu ni** dapat berapa (komisen + rewards), berapa video dipost, RM setiap video, dan rekod prestasi akaun setiap minggu.
+1. **Bulan ni** dapat berapa (komisen + rewards), berapa video dipost, RM setiap video, dan rekod prestasi akaun setiap bulan.
 2. **Buat** apa seterusnya: produk yang jual dengan video masih sikit, video yang patut diulang angle, kategori yang patut dihentikan.
 3. **Produk** mana yang betul-betul bayar sepanjang masa.
 
-Suis **Minggu / Bulan** di Minggu ni dan Produk. Mod bulan jumlahkan semua minggu yang tarikh akhirnya jatuh dalam bulan tu (followers ikut minggu terakhir), dan banding bulan ikut purata seminggu supaya bulan berjalan tak nampak jatuh. Graf mingguan tunjuk 26 minggu terkini, graf bulanan 24 bulan; jadual rekod simpan semua.
+Apps dibuka terus pada **bulan**: pilih bulan di topbar (tab Ringkasan dan Produk). Bulan dikira dari minggu yang tarikh akhirnya jatuh dalam bulan tu (followers ikut minggu terakhir); chip "Bulan lengkap" keluar bila minggu seterusnya akan jatuh dalam bulan lain. Bulan dibanding ikut purata seminggu supaya bulan berjalan tak nampak jatuh. Data mingguan ada dalam jadual "Minggu dalam bulan ni". Graf bulanan tunjuk 24 bulan terkini; jadual rekod simpan semua.
 
 Tab **Analisis** simpan analisis views, kategori, gaya, penonton dan TikTok Shop untuk strategi bulanan.
 
