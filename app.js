@@ -8,7 +8,10 @@
   const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage full or blocked */ } };
 
-  let cfg = load(LS.cfg, null);
+  // Sheet "Bangso TikTok DB" (akses: sesiapa ada link boleh lihat). Setiap tab dibaca sebagai CSV.
+  const SHEET = '1u5MpZnLLsXm6Iq1MkXQB4_mzg5eVryrwbeS49hmlk0E';
+  const TABS = ['mingguan', 'akaun', 'ringkasan', 'shop', 'produk', 'video_gmv', 'trafik', 'demografi', 'top_followers', 'posts'];
+  localStorage.removeItem(LS.cfg);
   let store = load(LS.data, null); // { data: {tab: rows}, at: ISO }
   const ui = Object.assign({ tab: 'home', private: false, period: '7d', q: '', kat: '', zaman: '', sort: 'baru', limit: 60 }, load(LS.ui, {}));
   ui.limit = 60;
@@ -80,19 +83,51 @@
   $$('[data-icon]').forEach((s) => { s.outerHTML = icon(s.dataset.icon); });
 
   // ---------- api ----------
-  async function api(c) {
-    const res = await fetch(c.url, { method: 'POST', body: JSON.stringify({ token: c.token, action: 'bootstrap' }) });
+  function parseCsv(t) {
+    const out = []; let row = [], f = '', q = false;
+    for (let i = 0; i < t.length; i++) {
+      const c = t[i];
+      if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+      else if (c === '"') q = true;
+      else if (c === ',') { row.push(f); f = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(f); out.push(row); row = []; f = ''; }
+      else f += c;
+    }
+    if (f !== '' || row.length) { row.push(f); out.push(row); }
+    return out;
+  }
+  const cell = (v) => {
+    v = v.trim();
+    if (v === '') return null;
+    if (/^-?\d+(\.\d+)?$/.test(v)) return +v;
+    const d = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (d) return `${d[3]}-${d[1].padStart(2, '0')}-${d[2].padStart(2, '0')}`;
+    return v;
+  };
+  async function tab(name) {
+    const res = await fetch(`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(name)}`, { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    const j = await res.json();
-    if (!j.ok) throw new Error(j.error || 'Ralat tak diketahui');
-    return j;
+    const t = await res.text();
+    if (/^\s*</.test(t)) throw new Error('Sheet belum dibuka untuk "sesiapa ada link"');
+    const [head = [], ...body] = parseCsv(t);
+    const keys = head.map((h) => h.trim());
+    return body.filter((r) => r.some((c) => c.trim() !== '')).map((r) => {
+      const o = {};
+      keys.forEach((k, i) => { if (k) o[k] = cell(r[i] == null ? '' : r[i]); });
+      return o;
+    });
+  }
+  async function api() {
+    const lists = await Promise.all(TABS.map(tab));
+    const data = {};
+    TABS.forEach((n, i) => { data[n] = lists[i]; });
+    return { data, serverTime: new Date().toISOString() };
   }
   async function refresh(quiet) {
-    if (!cfg) return;
     sync = { state: 'loading', msg: '' };
     paintSync();
     try {
-      const j = await api(cfg);
+      const j = await api();
       store = { data: j.data, at: j.serverTime || new Date().toISOString() };
       save(LS.data, store);
       memo = {};
@@ -101,7 +136,7 @@
       if (!quiet) toast('Data terkini dah dimuatkan');
     } catch (e) {
       sync = { state: 'error', msg: navigator.onLine ? e.message : 'Offline' };
-      paintSync();
+      if (store) paintSync(); else render();
       if (!quiet) toast(navigator.onLine ? `Gagal muat: ${e.message}` : 'Offline, guna data simpanan');
     }
   }
@@ -378,24 +413,20 @@
   function settingsView() {
     return `<section class="section first settings">
       <button class="link-btn back" data-go="home">${icon('back')}Kembali</button>
-      ${card('Sambungan', `<p class="muted">Data dibaca dari Google Sheet <b>Bangso TikTok DB</b> melalui Apps Script. Claude tambah satu minggu baru dalam Sheet tu setiap Isnin.</p>
+      ${card('Sambungan', `<p class="muted">Data dibaca terus dari Google Sheet <b>Bangso TikTok DB</b>. Claude tambah satu minggu baru dalam Sheet tu setiap Isnin.</p>
         <div class="kv"><span>Sync terakhir</span><b>${esc(store ? masa(store.at) : '—')}</b></div>
         <div class="kv"><span>Minggu direkod</span><b>${esc(full(weeks().length))}</b></div>
         <div class="kv"><span>Posting dalam senarai</span><b>${esc(full(rows('posts').length))}</b></div>
-        <div class="btn-col"><button class="btn" data-act="refresh">Muat semula data</button><button class="btn ghost" data-act="link">Copy link setup</button><button class="btn danger" data-act="logout">Putuskan sambungan</button></div>`)}
+        <div class="btn-col"><button class="btn" data-act="refresh">Muat semula data</button></div>`)}
     </section>`;
   }
 
-  function setupView(msg = '') {
+  function setupView() {
+    const err = sync.state === 'error';
     return `<section class="setup">
-      <h1>Sambung ke Sheet kau</h1>
-      <p>Ada <strong>link setup</strong>? Buka je link tu. Kalau tak, isi URL web app Apps Script dan token dari fungsi setup(). Data kekal dalam Google Sheet kau sendiri.</p>
-      <div class="form-grid">
-        <label>URL web app<input class="input" id="cfgUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"></label>
-        <label>Token<input class="input" id="cfgToken" type="password" placeholder="Token dari log setup()" autocomplete="off"></label>
-      </div>
-      <button class="btn" id="cfgGo">Sambung</button>
-      <p class="cfg-msg" id="cfgMsg" role="status">${esc(msg)}</p>
+      <h1>${err ? 'Data tak dapat dimuatkan' : 'Memuatkan data...'}</h1>
+      <p>${err ? esc(sync.msg) + '. Cuba lagi sekejap lagi.' : 'Membaca angka terkini dari Google Sheet.'}</p>
+      ${err ? '<button class="btn" data-act="refresh">Cuba lagi</button>' : ''}
     </section>`;
   }
 
@@ -419,11 +450,10 @@
     $('#privacyBtn').innerHTML = icon(ui.private ? 'eyeOff' : 'eye');
     $('#settingsBtn').innerHTML = icon('gear');
     $('#refreshBtn').innerHTML = icon('refresh');
-    if (!cfg || !store) {
+    if (!store) {
       app.classList.add('setup-mode');
       $('#pageTitle').textContent = 'bangso.';
-      view.innerHTML = setupView(cfg && !store ? 'Memuatkan data...' : '');
-      bindSetup();
+      view.innerHTML = setupView();
       paintSync();
       return;
     }
@@ -440,37 +470,6 @@
   // A label that does not fit its segment is hidden; the tooltip still carries it.
   function fitSegs() { $$('.segbar i span').forEach((s) => { s.hidden = false; if (s.scrollWidth > s.parentElement.clientWidth - 6) s.hidden = true; }); }
 
-  function bindSetup() {
-    const go = $('#cfgGo');
-    if (!go) return;
-    go.onclick = async () => {
-      const url = $('#cfgUrl').value.trim(), token = $('#cfgToken').value.trim();
-      const msg = $('#cfgMsg');
-      if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { msg.textContent = 'URL mesti URL web app Apps Script (berakhir /exec).'; return; }
-      if (!token) { msg.textContent = 'Isi token dulu.'; return; }
-      msg.textContent = 'Menyambung...';
-      go.disabled = true;
-      const err = await connect({ url, token });
-      go.disabled = false;
-      if (err) msg.textContent = err;
-    };
-  }
-  async function connect(c) {
-    try {
-      const j = await api(c);
-      cfg = c; save(LS.cfg, cfg);
-      store = { data: j.data, at: j.serverTime || new Date().toISOString() }; save(LS.data, store);
-      memo = {}; sync = { state: 'ok', msg: '' };
-      render();
-      return '';
-    } catch (e) {
-      return /Unauthorized/.test(e.message) ? 'Token salah. Semak log setup() dalam Apps Script.' : `Gagal sambung: ${e.message}`;
-    }
-  }
-  const b64u = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  const unb64u = (s) => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
-  const setupLink = () => `${location.origin}${location.pathname}#setup=${b64u(JSON.stringify({ u: cfg.url, t: cfg.token }))}`;
-
   let toastT = 0;
   function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2600); }
 
@@ -486,18 +485,9 @@
     const act = e.target.closest('[data-act]');
     if (!act) return;
     if (act.dataset.act === 'refresh') refresh(false);
-    if (act.dataset.act === 'link') {
-      const link = setupLink();
-      try { await navigator.clipboard.writeText(link); toast('Link setup dah copy. Simpan elok-elok, jangan share.'); }
-      catch (err) { window.prompt('Copy link setup ni. Jangan share, sesiapa ada link ni boleh buka data kau:', link); }
-    }
-    if (act.dataset.act === 'logout') {
-      localStorage.removeItem(LS.cfg); localStorage.removeItem(LS.data);
-      cfg = null; store = null; memo = {}; ui.tab = 'home'; render();
-    }
   });
   $('#privacyBtn').onclick = () => { ui.private = !ui.private; saveUi(); render(); };
-  $('#settingsBtn').onclick = () => { if (cfg && store) { ui.tab = 'settings'; render(); window.scrollTo(0, 0); } };
+  $('#settingsBtn').onclick = () => { if (store) { ui.tab = 'settings'; render(); window.scrollTo(0, 0); } };
   $('#refreshBtn').onclick = () => refresh(false);
   document.addEventListener('input', (e) => { if (e.target.id === 'q') { ui.q = e.target.value; ui.limit = 60; $('#postsList').innerHTML = postsList(); } });
   document.addEventListener('change', (e) => {
@@ -542,23 +532,11 @@
   });
 
   // ---------- boot ----------
-  async function boot() {
-    const mm = location.hash.match(/^#setup=([A-Za-z0-9_-]+)$/);
-    if (mm) {
-      history.replaceState(null, '', location.pathname);
-      try {
-        const j = JSON.parse(unb64u(mm[1]));
-        render();
-        const msg = $('#cfgMsg'); if (msg) msg.textContent = 'Menyambung guna link setup...';
-        const err = await connect({ url: j.u, token: j.t });
-        if (err) { cfg = null; render(); const m2 = $('#cfgMsg'); if (m2) m2.textContent = `Link setup: ${err}`; } else toast('Bersambung guna link setup');
-        return;
-      } catch (e) { /* fall through to the normal boot */ }
-    }
+  function boot() {
+    if (/^#setup=/.test(location.hash)) history.replaceState(null, '', location.pathname);
     render();
-    if (cfg) refresh(true);
+    refresh(true).then(() => { if (!store) render(); });
   }
-  window.addEventListener('hashchange', () => { if (/^#setup=/.test(location.hash)) location.reload(); });
   window.addEventListener('online', () => refresh(true));
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
   boot();

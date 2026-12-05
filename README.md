@@ -2,19 +2,13 @@
 
 PWA prestasi TikTok @bangsoreview: angka mingguan, trend, kandungan, TikTok Shop dan senarai semua posting.
 
-Repo ni simpan kod sahaja. Angka disimpan dalam Google Sheet **Bangso TikTok DB** dan dibaca melalui Apps Script. URL Apps Script dan token disimpan dalam pelayar telefon, bukan dalam repo.
+Repo ni simpan kod sahaja. Angka disimpan dalam Google Sheet **Bangso TikTok DB** dan app baca setiap tab terus sebagai CSV (endpoint `gviz`), tanpa token atau setup.
 
-## Setup backend (sekali sahaja)
+## Syarat Sheet
 
-1. Buka Google Sheet **Bangso TikTok DB**, pergi ke Extensions > Apps Script.
-2. Padam kod contoh, tampal isi `apps-script/Code.gs`, simpan.
-3. Pilih fungsi `setup` dan tekan Run. Luluskan kebenaran. Salin token dari Execution log.
-4. Deploy > New deployment > Web app. Execute as: **Me**. Who has access: **Anyone**. Deploy dan salin URL yang berakhir dengan `/exec`.
-5. Buka app, tampal URL dan token, tekan Sambung. Dalam Settings, tekan "Copy link setup" untuk sambung peranti lain dengan satu link.
+Sheet mesti dikongsi sebagai **Anyone with the link: Viewer** (Share > General access). Sesiapa yang ada link Sheet boleh baca angka. Kalau akses tu ditutup, app tunjuk "Data tak dapat dimuatkan" dan guna data simpanan terakhir.
 
-Kemas kini kod Apps Script nanti: Deploy > Manage deployments > edit > Version: New version. Jangan buat New deployment, sebab URL akan bertukar.
-
-Kalau token bocor, jalankan `rotateToken()` dan masukkan token baru dalam app.
+`apps-script/Code.gs` ialah pilihan lama (API bertoken) dan tak diguna oleh app sekarang.
 
 ## Struktur Sheet
 
