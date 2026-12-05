@@ -2,7 +2,7 @@
 
 PWA affiliate TikTok @bangsoreview. Tiga soalan setiap minggu:
 
-1. **Bulan ni** dapat berapa (komisen + rewards), berapa video dipost, RM setiap video, dan rekod prestasi akaun setiap bulan.
+1. **Bulan ni** dapat berapa (komisen; "rewards" TikTok Studio dan komisen TikTok Shop ialah angka yang sama, app guna rewards yang tepat ke sen), berapa video dipost, RM setiap video, dan rekod prestasi akaun setiap bulan.
 2. **Buat** apa seterusnya: produk yang jual dengan video masih sikit, video yang patut diulang angle, kategori yang patut dihentikan.
 3. **Produk** mana yang betul-betul bayar sepanjang masa.
 

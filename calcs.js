@@ -191,10 +191,12 @@ window.bangsoPadan = (tajuk, kata) => {
   const t = String(tajuk || '').toLowerCase();
   return String(kata || '').toLowerCase().split('|').map((k) => k.trim()).filter(Boolean).some((k) => t.includes(k));
 };
-// Kadar komisen keseluruhan = jumlah komisen / jumlah GMV dalam minggu yang ada kedua-dua angka.
+// Kadar komisen keseluruhan = jumlah komisen / jumlah GMV (komisen = rewards_rm, sandar komisen_rm) dalam minggu yang ada kedua-dua angka.
 window.bangsoKadar = (mingguan) => {
-  const r = mingguan.filter((w) => +w.gmv_rm > 0 && w.komisen_rm !== null && w.komisen_rm !== '' && w.komisen_rm !== undefined);
-  const g = r.reduce((t, w) => t + +w.gmv_rm, 0), k = r.reduce((t, w) => t + +w.komisen_rm, 0);
+  // Komisen tepat = rewards_rm (TikTok Studio); komisen_rm (TikTok Shop) ialah angka sama yang dibundar.
+  const kom = (w) => [w.rewards_rm, w.komisen_rm].find((v) => v !== null && v !== '' && v !== undefined && Number.isFinite(+v));
+  const r = mingguan.filter((w) => +w.gmv_rm > 0 && kom(w) !== undefined);
+  const g = r.reduce((t, w) => t + +w.gmv_rm, 0), k = r.reduce((t, w) => t + +kom(w), 0);
   return g ? k / g : null;
 };
 

@@ -265,8 +265,9 @@
   const section = (title, sub, body, aside = '') => `<section class="section"><div class="section-head"><div><h2>${esc(title)}</h2>${sub ? `<p>${sub}</p>` : ''}</div>${aside}</div>${body}</section>`;
   const card = (title, body, sub = '') => `<div class="card"><div class="card-head"><div><h3>${esc(title)}</h3>${sub ? `<p class="card-sub">${sub}</p>` : ''}</div></div>${body}</div>`;
   const stat = (label, value, foot = '') => `<div class="stat"><span class="stat-l">${esc(label)}</span><span class="stat-v money">${esc(value)}</span>${foot ? `<span class="stat-f">${foot}</span>` : ''}</div>`;
-  // Pendapatan affiliate seminggu = komisen TikTok Shop + anggaran rewards.
-  const income = (w) => (ok(w.komisen_rm) || ok(w.rewards_rm) ? (num(w.komisen_rm) || 0) + (num(w.rewards_rm) || 0) : null);
+  // Pendapatan affiliate seminggu = komisen. TikTok Studio ("rewards", tepat ke sen) dan TikTok Shop ("komisen", dibundar)
+  // tunjuk angka yang SAMA, jadi jangan dicampur: guna rewards_rm, sandar pada komisen_rm bila rewards kosong.
+  const income = (w) => (ok(w.rewards_rm) ? num(w.rewards_rm) : ok(w.komisen_rm) ? num(w.komisen_rm) : null);
   const weeks = () => rows('mingguan').slice().sort((a, b) => String(a.minggu_akhir).localeCompare(String(b.minggu_akhir))).map((w) => ({ ...w, pendapatan_rm: income(w) }));
   const tetapan = (k) => (rows('tetapan').find((x) => x.kunci === k) || {}).nilai;
   const months = () => bangsoBulan(weeks());
@@ -308,21 +309,21 @@
     const wIn = weeks().filter((w) => String(w.minggu_akhir).slice(0, 7) === cur.bulan);
     const hero = `<section class="hero">
       <div class="hero-top"><div><h2 class="hero-title">Prestasi ${esc(cur.julat)}</h2><p>@bangsoreview · ${esc(full(cur.minggu))} minggu direkod, data hingga ${esc(pendek(cur.minggu_akhir))}</p></div><span class="live-chip ${lengkap ? '' : 'running'}"><i></i>${lengkap ? 'Bulan lengkap' : 'Bulan berjalan'}</span></div>
-      <div class="hero-main"><span class="kpi-label">Pendapatan</span><span class="hero-amt money">${esc(rm2(cur.pendapatan_rm))}</span><span class="kpi-sub">komisen ${m(rm2(cur.komisen_rm))} + rewards ${m(rm2(cur.rewards_rm))} · ${vsPrev(cur.purata_pendapatan, prev && prev.purata_pendapatan)}</span></div>
+      <div class="hero-main"><span class="kpi-label">Pendapatan (komisen)</span><span class="hero-amt money">${esc(rm2(cur.pendapatan_rm))}</span><span class="kpi-sub">komisen dari TikTok Studio · ${vsPrev(cur.purata_pendapatan, prev && prev.purata_pendapatan)}</span></div>
       <div class="kpi-grid">
         <div class="kpi"><span class="kpi-label">Video dipost</span><span class="kpi-value money">${esc(ok(cur.video_dipost) ? full(cur.video_dipost) : '—')}${ok(sasaran) ? `<small> / ${esc(full(sasaran * cur.minggu))}</small>` : ''}</span><span class="kpi-sub">${ok(cur.video_dipost) ? (cur.video_lengkap ? `purata ${full(cur.video_dipost / cur.minggu)} seminggu` : 'ada minggu belum direkod') : 'Belum direkod'}</span></div>
         <div class="kpi"><span class="kpi-label">RM setiap video</span><span class="kpi-value money">${esc(ok(cur.rm_per_video) ? rm2(cur.rm_per_video) : '—')}</span><span class="kpi-sub">${ok(cur.rm_per_video) ? (prev && ok(prev.rm_per_video) ? `${pill(ubahPct(cur.rm_per_video, prev.rm_per_video))} vs ${esc(prev.julat)}` : '') : 'Perlu bilangan video'}</span></div>
         <div class="kpi"><span class="kpi-label">Views</span><span class="kpi-value money">${esc(compact(cur.views))}</span><span class="kpi-sub">${vsPrev(cur.purata_views, prev && prev.purata_views)}</span></div>
         <div class="kpi"><span class="kpi-label">Followers</span><span class="kpi-value money">${esc(full(cur.followers))}</span><span class="kpi-sub">${prev && ok(cur.followers) && ok(prev.followers) ? `${pill(num(cur.followers) - num(prev.followers), signed)} sepanjang bulan` : 'akhir bulan'}</span></div>
       </div></section>`;
-    const akaun = section(`Prestasi akaun, ${cur.julat}`, 'Jumlah semua minggu dalam bulan ni.', `<div class="stat-grid">${stat('Views', compact(cur.views))}${stat('Likes', compact(cur.likes))}${stat('Komen', full(cur.komen))}${stat('Share', full(cur.share))}${stat('Profile views', full(cur.profile_views))}${stat('Followers akhir bulan', full(cur.followers))}${stat('GMV', rmk(cur.gmv_rm))}${stat('Item terjual', full(cur.item))}${stat('Komisen', rm2(cur.komisen_rm))}${stat('Rewards', rm2(cur.rewards_rm))}</div>`);
+    const akaun = section(`Prestasi akaun, ${cur.julat}`, 'Jumlah semua minggu dalam bulan ni.', `<div class="stat-grid">${stat('Views', compact(cur.views))}${stat('Likes', compact(cur.likes))}${stat('Komen', full(cur.komen))}${stat('Share', full(cur.share))}${stat('Profile views', full(cur.profile_views))}${stat('Followers akhir bulan', full(cur.followers))}${stat('GMV', rmk(cur.gmv_rm))}${stat('Item terjual', full(cur.item))}${stat('Komisen', rm2(cur.pendapatan_rm))}</div>`);
     const minggu = section('Minggu dalam bulan ni', 'Tarikh ialah hari akhir minggu.', `<div class="card flush">${table([
       { h: 'Minggu', get: (r) => pendek(r.minggu_akhir) },
       { h: 'Views', n: 1, get: (r) => compact(r.views) },
       { h: 'Followers', n: 1, get: (r) => full(r.followers) },
       { h: 'Video', n: 1, get: (r) => full(r.video_dipost) },
       { h: 'GMV', n: 1, get: (r) => rmk(r.gmv_rm) },
-      { h: 'Pendapatan', n: 1, get: (r) => rm2(r.pendapatan_rm) },
+      { h: 'Komisen', n: 1, get: (r) => rm2(r.pendapatan_rm) },
     ], wIn.slice().reverse())}</div>`);
     const m24 = ms.slice(-24);
     const c = (title, key, fmt, kind) => card(title, chart(weekChart(m24, key, fmt, kind)));
@@ -338,9 +339,7 @@
       { h: 'Share', n: 1, get: (r) => full(r.share) },
       { h: 'Video', n: 1, get: (r) => full(r.video_dipost) },
       { h: 'GMV', n: 1, get: (r) => rmk(r.gmv_rm) },
-      { h: 'Komisen', n: 1, get: (r) => rmk(r.komisen_rm) },
-      { h: 'Rewards', n: 1, get: (r) => rmk(r.rewards_rm) },
-      { h: 'Pendapatan', n: 1, get: (r) => rm2(r.pendapatan_rm) },
+      { h: 'Komisen', n: 1, get: (r) => rm2(r.pendapatan_rm) },
     ], ms.slice().reverse(), (r) => (r.bulan === cur.bulan ? 'hl' : ''))}</div>`);
     return hero + akaun + minggu + trend + rekod;
   }
@@ -350,7 +349,7 @@
     const akaun = rows('akaun').find((x) => x.id === ui.period) || {};
     const seg = `<div class="seg period" role="group" aria-label="Tempoh">${[['7d', '7 hari'], ['28d', '28 hari'], ['365d', '365 hari']].map(([v, l]) => `<button data-period="${v}" class="${ui.period === v ? 'on' : ''}" aria-pressed="${ui.period === v}">${l}</button>`).join('')}</div>`;
     const delta = (v) => (ok(v) ? `${pill(v)} vs tempoh sebelum` : '');
-    const akaunSec = section('TikTok Studio, angka terkini', `${esc(akaun.julat || '')}. Gambaran terkini dari TikTok Studio, bukan ikut bulan dipilih.`, `${seg}<div class="stat-grid">${stat('Views', compact(akaun.views), delta(akaun.views_ubah_pct))}${stat('Likes', compact(akaun.likes))}${stat('Komen', compact(akaun.komen))}${stat('Share', compact(akaun.share))}${stat('Profile views', compact(akaun.profile_views))}${stat('Anggaran rewards', rm2(akaun.rewards_rm), delta(akaun.rewards_ubah_pct))}</div>`);
+    const akaunSec = section('TikTok Studio, angka terkini', `${esc(akaun.julat || '')}. Gambaran terkini dari TikTok Studio, bukan ikut bulan dipilih.`, `${seg}<div class="stat-grid">${stat('Views', compact(akaun.views), delta(akaun.views_ubah_pct))}${stat('Likes', compact(akaun.likes))}${stat('Komen', compact(akaun.komen))}${stat('Share', compact(akaun.share))}${stat('Profile views', compact(akaun.profile_views))}${stat('Komisen (anggaran)', rm2(akaun.rewards_rm), delta(akaun.rewards_ubah_pct))}</div>`);
     return akaunSec;
   }
 
