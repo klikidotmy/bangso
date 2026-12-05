@@ -5,7 +5,10 @@
  *  1. Buka Sheet > Extensions > Apps Script, tampal fail ni sebagai Code.gs.
  *  2. Pilih fungsi setup dan tekan Run. Luluskan kebenaran. Salin token dari Execution log.
  *  3. Deploy > New deployment > Web app. Execute as: Me. Who has access: Anyone.
- *  4. Tampal URL web app (/exec) dan token dalam skrin setup app.
+ *  4. Dalam app: Settings > Sambungan bertoken, tampal URL web app (/exec) dan token.
+ *     Atau buka sekali di phone: https://klikidotmy.github.io/bangso/#setup=URL_EXEC|TOKEN
+ *  5. Bila semua peranti dah sambung, tutup perkongsian Sheet (Share > General access > Restricted).
+ *     Lepas tu CSV terbuka berhenti jalan dan angka RM tak lagi boleh dibaca orang luar.
  *  Kemas kini kod nanti: Deploy > Manage deployments > edit > Version: New version (URL kekal).
  *
  * API ni baca sahaja. Setiap tab Sheet jadi satu senarai: baris 1 ialah nama lajur.
