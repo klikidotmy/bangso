@@ -157,3 +157,4 @@ body.private .segbar i span { filter: blur(5px); }
 .topbar .sync-state .dot { margin-right: 6px; vertical-align: 1px; }
 @media (max-width: 420px) { .topbar .month-select.top { max-width: 40vw; padding-right: 26px; font-size: 13px; } }
 @media (max-width: 480px) { .topbar .brand-mark.mobile-only { display: none; } .topbar-actions .icon-btn { width: 36px; } }
+.seg.mode { grid-auto-columns: auto; } .seg.mode button { padding: 8px 14px; white-space: nowrap; }
