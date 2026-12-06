@@ -239,7 +239,7 @@
     return bangsoBulan(weeks(), rows('harian')).map((x) => {
       const o = ob[x.bulan], y = { ...x, komisen_order: o ? o.komisen_rm : null, sumber_jualan: 'mingguan' };
       const liputan = x.jualan_mula ? beza(x.jualan_mula, x.jualan_hingga) : 0;
-      if (o && liputan < x.hari_bulan) Object.assign(y, { pendapatan_rm: o.komisen_rm, gmv_rm: o.gmv_rm, item: o.unit, jualan_mula: x.bulan + '-01', jualan_hingga: String(o.akhir).slice(0, 10), jualan_dibahagi: false, sumber_jualan: 'order', rm_per_video: ok(x.video_dipost) && num(x.video_dipost) > 0 ? Math.round((o.komisen_rm / num(x.video_dipost)) * 100) / 100 : null, purata_pendapatan: Math.round((o.komisen_rm / (beza(x.bulan + '-01', String(o.akhir).slice(0, 10)) / 7)) * 100) / 100 });
+      if (o && liputan < x.hari_bulan) Object.assign(y, { pendapatan_rm: o.komisen_rm, gmv_rm: o.gmv_rm, item: o.unit, jualan_mula: x.bulan + '-01', jualan_hingga: x.lengkap ? `${x.bulan}-${String(x.hari_bulan).padStart(2, '0')}` : String(o.akhir).slice(0, 10), jualan_dibahagi: false, sumber_jualan: 'order', rm_per_video: ok(x.video_dipost) && num(x.video_dipost) > 0 ? Math.round((o.komisen_rm / num(x.video_dipost)) * 100) / 100 : null, purata_pendapatan: Math.round((o.komisen_rm / (beza(x.bulan + '-01', String(o.akhir).slice(0, 10)) / 7)) * 100) / 100 });
       return y;
     });
   };
@@ -291,24 +291,26 @@
     const i = ms.indexOf(cur), prev = ms[i - 1] || null;
     const lengkap = bulanLengkap(cur);
     const sasaran = num(tetapan('sasaran_video_seminggu'));
-    const vsPrev = (a, b) => (prev && ok(ubahPct(a, b)) ? `${pill(ubahPct(a, b))} vs ${esc(prev.label)}` : '');
+    const vsPrev = (key, hari) => { const d = ubahBulan(cur, prev, key, hari); return ok(d) ? `${pill(d)} vs ${esc(prev.label)}` : ''; };
+    const adaVideo = ok(cur.video_dipost);
     const obCur = calc('order_bulan').find((b) => b.bulan === cur.bulan);
     const pakaiOrder = cur.sumber_jualan === 'order';
+    const jualNota = cur.jualan_mula ? `${pendek(cur.jualan_mula)}–${pendek(cur.jualan_hingga)}${pakaiOrder ? ' · export order' : cur.jualan_dibahagi ? ' · anggaran' : ''}` : '';
     const netF = ok(cur.followers) && (ok(cur.followers_mula) || (prev && ok(prev.followers))) ? num(cur.followers) - (ok(cur.followers_mula) ? num(cur.followers_mula) : num(prev.followers)) : null;
     const hero = `<section class="hero">
-      <div class="hero-top"><div><h2 class="hero-title">${esc(cur.julat)}</h2><p>@bangsoreview · hingga ${esc(pendek(cur.minggu_akhir))}</p></div><span class="live-chip ${lengkap ? '' : 'running'}"><i></i>${lengkap ? 'Lengkap' : 'Berjalan'}</span></div>
-      <div class="hero-main"><span class="kpi-label">Pendapatan</span><span class="hero-amt money">${esc(rm2(cur.pendapatan_rm))}</span><span class="kpi-sub">${vsPrev(cur.purata_pendapatan, prev && prev.purata_pendapatan)}${pakaiOrder ? ' komisen settle' : ''}</span></div>
+      <div class="hero-top"><div><h2 class="hero-title">${esc(cur.julat)}</h2><p>@bangsoreview · hingga ${esc(pendek(cur.minggu_akhir))}${!adaVideo && jualNota ? ` · jualan ${esc(jualNota)}` : ''}</p></div><span class="live-chip ${lengkap ? '' : 'running'}"><i></i>${lengkap ? 'Lengkap' : 'Berjalan'}</span></div>
+      <div class="hero-main"><span class="kpi-label">Pendapatan</span><span class="hero-amt money">${esc(rm2(cur.pendapatan_rm))}</span><span class="kpi-sub">${pakaiOrder ? 'komisen settle · ' : ''}${vsPrev('pendapatan_rm', hariJual)}</span></div>
       <div class="kpi-grid">
-        <div class="kpi"><span class="kpi-label">Video</span><span class="kpi-value money">${esc(ok(cur.video_dipost) ? full(cur.video_dipost) : '—')}${ok(sasaran) && cur.minggu ? `<small> / ${esc(full(sasaran * cur.minggu))}</small>` : ''}</span></div>
-        <div class="kpi"><span class="kpi-label">RM / video</span><span class="kpi-value money">${esc(ok(cur.rm_per_video) ? rm2(cur.rm_per_video) : '—')}</span><span class="kpi-sub">${prev ? vsPrev(cur.rm_per_video, prev.rm_per_video) : ''}</span></div>
-        <div class="kpi"><span class="kpi-label">Views</span><span class="kpi-value money">${esc(compact(cur.views))}</span><span class="kpi-sub">${vsPrev(cur.purata_views, prev && prev.purata_views)}</span></div>
+        ${adaVideo ? `<div class="kpi"><span class="kpi-label">Video</span><span class="kpi-value money">${esc(full(cur.video_dipost))}${ok(sasaran) && cur.minggu ? `<small> / ${esc(full(sasaran * cur.minggu))}</small>` : ''}</span></div>
+        <div class="kpi"><span class="kpi-label">RM / video</span><span class="kpi-value money">${esc(ok(cur.rm_per_video) ? rm2(cur.rm_per_video) : '—')}</span></div>` : `<div class="kpi"><span class="kpi-label">GMV</span><span class="kpi-value money">${esc(rmk(cur.gmv_rm))}</span><span class="kpi-sub">${vsPrev('gmv_rm', hariJual)}</span></div>
+        <div class="kpi"><span class="kpi-label">Item terjual</span><span class="kpi-value money">${esc(full(cur.item))}</span><span class="kpi-sub">${vsPrev('item', hariJual)}</span></div>`}
+        <div class="kpi"><span class="kpi-label">Views</span><span class="kpi-value money">${esc(compact(cur.views))}</span><span class="kpi-sub">${vsPrev('views', hariAkaun)}</span></div>
         <div class="kpi"><span class="kpi-label">Followers</span><span class="kpi-value money">${esc(full(cur.followers))}</span><span class="kpi-sub">${ok(netF) ? pill(netF, signed) : ''}</span></div>
       </div></section>`;
-    const jualNota = cur.jualan_mula ? `${pendek(cur.jualan_mula)}–${pendek(cur.jualan_hingga)}${pakaiOrder ? ' · export order' : cur.jualan_dibahagi ? ' · anggaran' : ''}` : '';
-    const tiles = `<div class="stat-grid tiles">${stat('GMV', rmk(cur.gmv_rm))}${stat('Item terjual', full(cur.item))}${obCur ? (pakaiOrder ? '' : stat('Komisen settle', rm2(obCur.komisen_rm))) + stat('Menunggu', rm2(obCur.menunggu_rm)) + stat('Batal/refund', rm2(obCur.hilang_rm), esc(pct(obCur.pct_batal))) : ''}</div>`;
-    const jualan = section('Jualan', esc(jualNota), tiles);
-    const chip = (l, v) => (ok(v) ? `<span class="chip"><b class="money">${esc(v)}</b>${esc(l)}</span>` : '');
-    const akaun = `<div class="chips">${chip('likes', compact(cur.likes))}${chip('komen', full(cur.komen))}${chip('share', full(cur.share))}${chip('profile views', full(cur.profile_views))}${ok(cur.penonton_sehari) ? chip('penonton/hari', compact(cur.penonton_sehari)) : ''}</div>`;
+    const tiles = `<div class="stat-grid tiles">${adaVideo ? stat('GMV', rmk(cur.gmv_rm)) + stat('Item terjual', full(cur.item)) : ''}${obCur ? (pakaiOrder ? '' : stat('Komisen settle', rm2(obCur.komisen_rm))) + stat('Menunggu', rm2(obCur.menunggu_rm)) + stat('Batal/refund', rm2(obCur.hilang_rm), esc(pct(obCur.pct_batal))) : ''}</div>`;
+    const jualan = tiles.includes('class="stat"') ? section('Jualan', esc(jualNota), tiles) : '';
+    const chip = (l, v, f) => (ok(v) ? `<span class="chip"><b class="money">${esc(f(v))}</b>${esc(l)}</span>` : '');
+    const akaun = `<div class="chips">${chip('likes', cur.likes, compact)}${chip('komen', cur.komen, full)}${chip('share', cur.share, full)}${chip('profile views', cur.profile_views, full)}${chip('penonton/hari', cur.penonton_sehari, compact)}</div>`;
     const dIn = rows('harian').filter((d) => String(d.tarikh).slice(0, 7) === cur.bulan).sort((a, b) => String(a.tarikh).localeCompare(String(b.tarikh))).map((d) => ({ ...d, minggu_akhir: d.tarikh, julat: pendek(d.tarikh), label: String(Number(String(d.tarikh).slice(8))) }));
     const akaunSec = section('Akaun', '', akaun + (dIn.length ? `<div style="margin-top:12px">${card('Views sehari', chart(weekChart(dIn, 'views', compact, 'bar')))}</div>` : ''));
     return hero + jualan + akaunSec + trendParts(ms, cur);
@@ -319,15 +321,18 @@
   // supaya bulan yang baru beberapa hari tak nampak jatuh 90%.
   const hariJual = (m) => (m.jualan_mula && m.jualan_hingga ? beza(m.jualan_mula, m.jualan_hingga) : null);
   const hariAkaun = (m) => (m.hari ? m.hari : m.minggu ? m.minggu * 7 : null);
+  // Perubahan vs bulan sebelumnya: bulan lengkap ikut jumlah, bulan separa ikut purata sehari (sama dalam hero dan jadual).
+  function ubahBulan(m, p, key, hari) {
+    if (!p || !ok(m[key]) || !ok(p[key])) return null;
+    if (m.lengkap) return ubahPct(m[key], p[key]);
+    const h = hari(m), hp = hari(p);
+    return h && hp ? ubahPct(num(m[key]) / h, num(p[key]) / hp) : null;
+  }
   function trendParts(ms, cur) {
     const netF = (m, i) => (ok(m.followers) ? (ok(m.followers_mula) ? num(m.followers) - num(m.followers_mula) : i > 0 && ok(ms[i - 1].followers) ? num(m.followers) - num(ms[i - 1].followers) : null) : null);
     const cell = (m, i, key, fmt, hari) => {
       const v = m[key], p = i > 0 ? ms[i - 1] : null;
-      let d = null;
-      if (p && ok(v) && ok(p[key])) {
-        if (m.lengkap) d = ubahPct(v, p[key]);
-        else { const h = hari(m), hp = hari(p); if (h && hp) d = ubahPct(num(v) / h, num(p[key]) / hp); }
-      }
+      const d = ubahBulan(m, p, key, hari);
       const arrow = ok(d) ? `<span class="tr-d ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'}${esc(nf.format(Math.round(Math.abs(d))))}%</span>` : '';
       return `<span class="tr-v">${esc(ok(v) ? fmt(v) : '—')}</span>${arrow}`;
     };
@@ -336,9 +341,9 @@
       { h: 'Komisen', n: 1, html: (m) => cell(m, ms.indexOf(m), 'pendapatan_rm', rmk, hariJual) },
       { h: 'GMV', n: 1, html: (m) => cell(m, ms.indexOf(m), 'gmv_rm', rmk, hariJual) },
       { h: 'Item', n: 1, html: (m) => cell(m, ms.indexOf(m), 'item', full, hariJual) },
-    ].concat(adaOrder() ? [{ h: 'Settle', n: 1, html: (m) => cell(m, ms.indexOf(m), 'komisen_order', rmk, hariJual) }] : [], [
+    ].concat([
       { h: 'Views', n: 1, html: (m) => cell(m, ms.indexOf(m), 'views', compact, hariAkaun) },
-      { h: 'Video', n: 1, html: (m) => cell(m, ms.indexOf(m), 'video_dipost', full, hariAkaun) },
+    ], ms.some((m) => ok(m.video_dipost)) ? [{ h: 'Video', n: 1, html: (m) => cell(m, ms.indexOf(m), 'video_dipost', full, hariAkaun) }] : [], [
       { h: 'Net fol.', n: 1, html: (m) => { const f = netF(m, ms.indexOf(m)); return `<span class="tr-v ${ok(f) ? (f >= 0 ? 'pos' : 'neg') : ''}">${ok(f) ? (f > 0 ? '+' : '') + full(f) : '—'}</span>`; } },
     ]);
     const m24 = ms.slice(-24);
@@ -367,11 +372,11 @@
     const vt = rows('video_teratas').slice().sort((a, b) => num(b.views) - num(a.views));
     const jamLabel = (h) => `${h % 12 || 12}${h < 12 ? 'pg' : 'ptg'}`;
     const top3 = akt.slice().sort((a, b) => num(b.aktif_purata) - num(a.aktif_purata)).slice(0, 3).map((r) => jamLabel(num(r.jam))).join(', ');
-    const aktChart = akt.length ? card('Bila followers aktif', chart(weekChart(akt.map((r) => ({ ...r, minggu_akhir: '', label: jamLabel(num(r.jam)), julat: `Pukul ${jamLabel(num(r.jam))}` })), 'aktif_purata', full, 'bar')), `Purata followers aktif setiap jam, ${esc(String((akt[0] || {}).tempoh || ''))}. Paling ramai: ${esc(top3)}.`) : '';
+    const aktChart = akt.length ? card('Bila followers aktif', chart(weekChart(akt.map((r) => ({ ...r, minggu_akhir: '', label: jamLabel(num(r.jam)), julat: `Pukul ${jamLabel(num(r.jam))}` })), 'aktif_purata', full, 'bar')), `Paling ramai: ${esc(top3)}`) : '';
     const jant = prof.filter((r) => r.jenis === 'jantina');
     const neg = prof.filter((r) => r.jenis === 'negara');
-    const profCard = prof.length ? card('Profil followers', `${jant.length ? `<div class="segrows"><div class="segrow"><span>Jantina</span>${segbar(jant.map((r) => ({ name: r.label, value: num(r.pct), text: pct(r.pct), color: r.label === 'Lelaki' ? 'var(--bar)' : 'var(--neg)' })), 'Jantina followers')}</div></div>` : ''}${rank(neg.filter((r) => r.label !== 'Lain-lain').slice(0, 5), { label: (r) => r.label, value: (r) => num(r.pct) || 0, text: (r) => pct(r.pct), color: () => 'var(--bar)' })}`) : '';
-    const vtList = vt.length ? card('Video teratas sepanjang masa', `<div class="list">${vt.slice(0, 10).map((v, i) => `<a class="row" href="${esc(/^https:\/\/www\.tiktok\.com\//.test(v.link) ? v.link : '#')}" target="_blank" rel="noopener"><span class="row-ico rank-n">${i + 1}</span><span class="row-main"><span class="t">${esc(String(v.tajuk).slice(0, 90))}</span><span class="s">${esc(v.tarikh_post ? `${pendek(v.tarikh_post)} ${String(v.tarikh_post).slice(0, 4)}` : '')} · ${esc(compact(v.likes))} likes · ${esc(compact(v.share))} share</span></span><span class="row-amt money">${esc(compact(v.views))}</span></a>`).join('')}</div>`, `Dari TikTok Studio, dikemas kini ${esc(vt[0].dikemaskini ? pendek(vt[0].dikemaskini) : '')}.`) : '';
+    const profCard = neg.length ? card('Negara followers', `${rank(neg.filter((r) => r.label !== 'Lain-lain').slice(0, 5), { label: (r) => r.label, value: (r) => num(r.pct) || 0, text: (r) => pct(r.pct), color: () => 'var(--bar)' })}`) : '';
+    const vtList = vt.length ? card('Video teratas sepanjang masa', `<div class="list">${vt.slice(0, 10).map((v, i) => `<a class="row" href="${esc(/^https:\/\/www\.tiktok\.com\//.test(v.link) ? v.link : '#')}" target="_blank" rel="noopener"><span class="row-ico rank-n">${i + 1}</span><span class="row-main"><span class="t">${esc(String(v.tajuk).slice(0, 90))}</span><span class="s">${esc(v.tarikh_post ? `${pendek(v.tarikh_post)} ${String(v.tarikh_post).slice(0, 4)}` : '')} · ${esc(compact(v.likes))} likes · ${esc(compact(v.share))} share</span></span><span class="row-amt money">${esc(compact(v.views))}</span></a>`).join('')}</div>`, '') : '';
     if (!aktChart && !profCard && !vtList) return '';
     return section('Penonton dan followers', '', `<div class="grid-2">${aktChart}${profCard}</div>${vtList ? `<div style="margin-top:12px">${vtList}</div>` : ''}`);
   }
@@ -453,7 +458,9 @@
         { h: 'Batal', n: 1, html: (r) => (r.order >= 10 && r.pct_batal >= 15 ? `<b>${esc(pct(r.pct_batal))}</b>` : esc(pct(r.pct_batal))) },
         { h: 'Terakhir', get: (r) => (r.terakhir ? pendek(r.terakhir) : '—') },
       ], op.slice(0, 30))}</div>`);
-    return `<div class="mode-bar">${sw}</div>` + ordSec + section('Ikut GMV', `Komisen anggaran ${ok(kadar) ? pct(kadar * 100) : '—'}`,
+    const akhirP = pr.reduce((t, r) => (String(r.terakhir || '') > t ? String(r.terakhir) : t), '');
+    if (!pr.length) return `<div class="mode-bar">${sw}</div>` + (ordSec || '<div class="empty">Belum ada data produk untuk bulan ni.</div>');
+    return `<div class="mode-bar">${sw}</div>` + ordSec + section('Ikut GMV', `${cur && akhirP ? `minggu hingga ${esc(pendek(akhirP))} · ` : ''}komisen anggaran ${ok(kadar) ? pct(kadar * 100) : '—'}`,
       `<div class="card flush">${table([
         { h: 'Produk', html: (r) => `${esc(r.produk)}${r.kategori ? `<br><span class="sub">${esc(katLabel(r.kategori))}</span>` : ''}` },
         { h: 'GMV', n: 1, get: (r) => rmk(r.gmv) },
@@ -486,8 +493,6 @@
     const ring = rows('ringkasan')[0] || {};
     const demo = rows('demografi');
     const jantina = (k) => segbar(demo.filter((r) => r.dimensi === 'Jantina' && r.kumpulan === k).map((r) => ({ name: r.label, value: num(r.pct), text: pct(r.pct), color: r.label === 'Lelaki' ? 'var(--bar)' : 'var(--neg)' })), 'Jantina ' + k);
-    const lelaki = (k) => (demo.find((r) => r.dimensi === 'Jantina' && r.kumpulan === k && r.label === 'Lelaki') || {}).pct;
-    const jantinaNota = ok(lelaki('Penonton')) ? `Lelaki: ${pct(lelaki('Penonton'))} penonton, ${pct(lelaki('Followers'))} followers.` : '';
     const umur = demo.filter((r) => r.dimensi === 'Umur');
     const ages = [...new Set(umur.map((r) => r.label))];
     const g = (k, a) => num((umur.find((r) => r.kumpulan === k && r.label === a) || {}).pct) || 0;
@@ -495,7 +500,7 @@
     const umurHtml = `<div class="pairs">${ages.map((a) => `<div class="pair" ${tipAttr(a, [['Penonton', pct(g('Penonton', a))], ['Followers', pct(g('Followers', a))]])}><span class="pair-l">${esc(a)}</span><span class="pair-b"><i style="width:${(100 * g('Penonton', a)) / maxAge}%;background:var(--bar)"></i><b class="money">${esc(pct(g('Penonton', a)))}</b></span><span class="pair-b"><i style="width:${(100 * g('Followers', a)) / maxAge}%;background:var(--neg)"></i><b class="money">${esc(pct(g('Followers', a)))}</b></span></div>`).join('')}</div>`;
     const penonton = section('Penonton', '', `<div class="stat-grid four">${stat('Followers', full(ring.followers), ok(ring.followers_bersih_28h) ? `${pill(ring.followers_bersih_28h, signed)} bersih 28 hari` : '')}${stat('Penonton unik, 28 hari', compact(ring.penonton_28h), ok(ring.penonton_ubah_pct) ? `${pill(ring.penonton_ubah_pct)} vs sebelum` : '')}${stat('Penonton baru, 28 hari', compact(ring.penonton_baru_28h))}${stat('Dari Malaysia', pct(ring.malaysia_pct))}</div>
       <div class="grid-3">${card('Sumber trafik, 28 hari', rank(rows('trafik'), { label: (r) => r.sumber, value: (r) => num(r.pct) || 0, text: (r) => pct(r.pct), color: () => 'var(--bar)' }))}
-      ${card('Jantina', `${legend([['var(--bar)', 'Lelaki'], ['var(--neg)', 'Perempuan']])}<div class="segrows"><div class="segrow"><span>Penonton</span>${jantina('Penonton')}</div><div class="segrow"><span>Followers</span>${jantina('Followers')}</div></div>`, jantinaNota)}
+      ${card('Jantina', `${legend([['var(--bar)', 'Lelaki'], ['var(--neg)', 'Perempuan']])}<div class="segrows"><div class="segrow"><span>Penonton</span>${jantina('Penonton')}</div><div class="segrow"><span>Followers</span>${jantina('Followers')}</div></div>`)}
       ${card('Umur', legend([['var(--bar)', 'Penonton, 28 hari'], ['var(--neg)', 'Followers']]) + umurHtml)}</div>`);
 
     const zs = calc('zaman_stats');
@@ -526,7 +531,7 @@
     const top = (baru) => rows('posts').filter((p) => !baru || p.zaman === baruLabel()).sort((a, b) => b.views - a.views).slice(0, 10);
     const topList = (list) => `<div class="list">${list.map((p, i) => `<div class="row"><span class="row-ico rank-n">${i + 1}</span><span class="row-main"><span class="t">${esc(p.tajuk_cover)}</span><span class="s">${esc(katLabel(p.kategori))}, ${esc(p.zaman)}</span></span><span class="row-amt money">${esc(compact(p.views))}</span></div>`).join('')}</div>`;
     const lain = `<div class="grid-2">
-      ${section('Taburan views', `${m(pct(r0.baru_bawah_1k_pct))} daripada ${m(full(r0.baru_posting))} posting ${esc(baruLabel())} dapat bawah 1K.`, card('Bilangan posting ikut julat views', rank(tb, { label: (r) => r.julat, value: (r) => r.posting, text: (r) => `${r.posting} (${pct(r.pct)})`, color: (r) => (/^(Bawah 500|500–999)$/.test(r.julat) ? 'var(--chart-muted)' : /^(1K–5K|5K–10K)$/.test(r.julat) ? 'var(--bar-soft)' : 'var(--bar)') })))}
+      ${section('Taburan views', `${esc(baruLabel())} · ${m(pct(r0.baru_bawah_1k_pct))} bawah 1K`, card('Bilangan posting ikut julat views', rank(tb, { label: (r) => r.julat, value: (r) => r.posting, text: (r) => `${r.posting} (${pct(r.pct)})`, color: (r) => (/^(Bawah 500|500–999)$/.test(r.julat) ? 'var(--chart-muted)' : /^(1K–5K|5K–10K)$/.test(r.julat) ? 'var(--bar-soft)' : 'var(--bar)') })))}
       ${section('Paling banyak bawa followers', '365 hari', card('Followers baru setiap video', rank(rows('top_followers'), { label: (r) => r.video, value: (r) => num(r.followers) || 0, text: (r) => full(r.followers), color: () => 'var(--bar)' })))}
       </div>
       <div class="grid-2">${section('10 teratas sepanjang masa', `Bawa ${m(pct(r0.top10_pct))} daripada semua views.`, topList(top(false)))}${section(`10 teratas ${esc(baruLabel())}`, '', topList(top(true)))}</div>`;
