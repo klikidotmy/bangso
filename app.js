@@ -310,7 +310,7 @@
     const tiles = `<div class="stat-grid tiles">${adaVideo ? stat('GMV', rmk(cur.gmv_rm)) + stat('Item terjual', full(cur.item)) : ''}${obCur ? (pakaiOrder ? '' : stat('Komisen settle', rm2(obCur.komisen_rm))) + stat('Menunggu', rm2(obCur.menunggu_rm)) + stat('Batal/refund', rm2(obCur.hilang_rm), esc(pct(obCur.pct_batal))) : ''}</div>`;
     const jualan = tiles.includes('class="stat"') ? section('Jualan', esc(jualNota), tiles) : '';
     const chip = (l, v, f) => (ok(v) ? `<span class="chip"><b class="money">${esc(f(v))}</b>${esc(l)}</span>` : '');
-    const akaun = `<div class="chips">${chip('likes', cur.likes, compact)}${chip('komen', cur.komen, full)}${chip('share', cur.share, full)}${chip('profile views', cur.profile_views, full)}${chip('penonton/hari', cur.penonton_sehari, compact)}</div>`;
+    const akaun = `<div class="chips">${chip('likes', cur.likes, compact)}${chip('komen', cur.komen, full)}${chip('share', cur.share, full)}${chip('profile views', cur.profile_views, full)}${chip('penonton/hari', cur.penonton_sehari, compact)}${chip('jumlah posting', rows('posts').length || null, full)}</div>`;
     const dIn = rows('harian').filter((d) => String(d.tarikh).slice(0, 7) === cur.bulan).sort((a, b) => String(a.tarikh).localeCompare(String(b.tarikh))).map((d) => ({ ...d, minggu_akhir: d.tarikh, julat: pendek(d.tarikh), label: String(Number(String(d.tarikh).slice(8))) }));
     const akaunSec = section('Akaun', '', akaun + (dIn.length ? `<div style="margin-top:12px">${card('Views sehari', chart(weekChart(dIn, 'views', compact, 'bar')))}</div>` : ''));
     return hero + jualan + akaunSec + trendParts(ms, cur);
