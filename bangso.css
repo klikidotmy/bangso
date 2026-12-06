@@ -214,3 +214,10 @@ a { color: var(--bar); text-decoration: none; }
 a:visited { color: var(--bar); }
 a.row, a.row:visited { color: inherit; }
 .tbl a { font-weight: 600; }
+
+/* Label nilai pada setiap tanda carta */
+.chart text.val { font-size: 10px; fill: var(--text-2); font-weight: 700; }
+.chart text.val.cur { fill: var(--bar); font-size: 11px; }
+.chart .pt.cur { fill: var(--bar); }
+.chart .pt { fill: var(--bar-soft, var(--bar)); }
+.chip .pill { margin-left: 4px; }
