@@ -249,6 +249,12 @@
     const v = post.length ? bangsoKiraVideo(post, x.bulan + '-01', akhir) : ok(x.video_dipost) ? num(x.video_dipost) : 0;
     return v > 0 ? Math.round((o.komisen_rm / v) * 100) / 100 : null;
   }
+  // Julat tarikh dalam satu tab, cth. "4 Dis 2025 – 3 Dis 2026".
+  const julatTab = (tab, f) => {
+    const d = rows(tab).map((r) => String(r[f]).slice(0, 10)).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x)).sort();
+    const t = (iso) => `${pendek(iso)} ${iso.slice(0, 4)}`;
+    return d.length ? `${t(d[0])} – ${t(d[d.length - 1])}` : '—';
+  };
   const adaOrder = () => rows('order_mingguan').length > 0;
   const ordAkhir = (om) => om.reduce((t, r) => (String(r.tarikh).slice(0, 10) > t ? String(r.tarikh).slice(0, 10) : t), '');
   const tolakHari = (iso, n) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -619,6 +625,9 @@
         <div class="kv"><span>Cara baca</span><b>${hasCfg() ? 'Apps Script bertoken' : 'Belum disambung'}</b></div>
         <div class="kv"><span>Sync terakhir</span><b>${esc(store ? masa(store.at) : '—')}</b></div>
         <div class="kv"><span>Minggu direkod</span><b>${esc(full(weeks().length))}</b></div>
+        <div class="kv"><span>Data harian akaun</span><b>${esc(julatTab('harian', 'tarikh'))}</b></div>
+        <div class="kv"><span>Export order affiliate</span><b>${esc(julatTab('order_mingguan', 'tarikh'))}</b></div>
+        <div class="kv"><span>Tarikh posting</span><b>${esc(rows('posting_harian').length ? `${full(rows('posting_harian').reduce((t, r) => t + (num(r.video) || 0), 0))} video, ${julatTab('posting_harian', 'tarikh')}` : '—')}</b></div>
         <div class="kv"><span>Posting dalam senarai</span><b>${esc(full(rows('posts').length))}</b></div>
         <div class="kv"><span>Sasaran video seminggu</span><b>${esc(ok(tetapan('sasaran_video_seminggu')) ? full(tetapan('sasaran_video_seminggu')) : 'Belum diset (tab tetapan)')}</b></div>
         <div class="btn-col"><button class="btn" data-act="refresh">Muat semula data</button></div>`)}
