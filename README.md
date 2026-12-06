@@ -41,6 +41,7 @@ Setiap tab jadi satu senarai dalam app. Baris 1 ialah nama lajur.
 | followers_profil | `jenis` (jantina / negara), `label`, `pct`, `dikemaskini`. Timpa |
 | order_mingguan | Dari export **Affiliate orders** TikTok Shop (skrip `tools/order_affiliate.py`). Satu baris setiap video x produk x tempoh: `tarikh` (hari akhir minggu Isnin–Ahad, dipotong di hujung bulan), `video_id`, `product_id` (berawalan `id:`), `order`, `unit`, `gmv_rm`, `komisen_rm` (settle), `menunggu_rm` (anggaran Pending), `hilang_rm` (anggaran batal/refund), `order_hilang`, `order_shop_ads`, `komisen_shop_ads_rm`. Bulan dalam export baru menggantikan bulan sama |
 | order_produk | `product_id`, `produk`, `kedai`, `kadar` untuk setiap produk dalam order_mingguan. Tambah produk baru, timpa yang sama |
+| posting_harian | `tarikh`, `video` (bilangan posting hari tu, waktu Malaysia). Dikira dari ID video di profil @bangsoreview (`id >> 32` = saat Unix). Video bulanan dan RM / video ikut tab ni bila ada. Timpa tarikh yang sama, tambah tarikh baru |
 | nota | Kesimpulan dan langkah seterusnya di skrin Ringkasan: `bahagian` (kesimpulan / langkah), `urutan`, `teks`, `tarikh` |
 
 ### Peraturan zaman dan kategori
@@ -58,7 +59,7 @@ Data dikemas kini setiap Isnin oleh tugas berjadual Claude yang membaca TikTok S
 
 Export Overview, Followers, Viewers dan Content (365 hari) boleh diimport terus ke tab harian, video_teratas, aktiviti_followers dan followers_profil. Nota: tarikh dalam CSV takde tahun (kira dari susunan, mula dari tarikh dalam nama fail Overview), dan **Viewers.csv dilabel sehari lewat** berbanding Overview (lonjakan sentiasa muncul hari berikutnya), jadi anjak tarikh penonton ke belakang sehari. Tarikh post video dikira dari ID video (`id >> 32` = saat Unix).
 
-Bulanan: prestasi akaun (views, likes, komen, share, profile views, followers, penonton) dikira dari tab harian bila ada; komisen, GMV, item dan video dari mingguan.
+Bulanan: prestasi akaun (views, likes, komen, share, profile views, followers, penonton) dikira dari tab harian bila ada; komisen, GMV dan item dari mingguan (atau export order); video dari posting_harian (sandar pada `video_dipost` mingguan). RM / video = pendapatan dibahagi video yang dipost dalam tempoh jualan yang sama.
 
 ### Kontrak tugas Isnin
 
@@ -67,7 +68,8 @@ Bulanan: prestasi akaun (views, likes, komen, share, profile views, followers, p
 3. `produk_mingguan` dan `video_mingguan`: **tambah** baris minggu baru (salin dari senarai produk dan video GMV 7 hari). Jangan padam minggu lama.
 4. `produk_info`: untuk setiap produk baru dalam produk_mingguan, tambah satu baris dengan kategori dan kata kunci yang padan dengan tajuk cover video produk tu.
 5. `posts`: tambah posting baru di atas (urutan_grid 1 = terbaru, anjakkan yang lain), isi `kategori`, `zaman` dan `gaya`.
-6. Jangan ubah `nota` atau `tetapan` kecuali diminta.
+6. `posting_harian`: kira semula 14 hari terakhir dari profil awam @bangsoreview (lihat langkah 3b dalam KEMASKINI.md) dan timpa/tambah baris tarikh tu.
+7. Jangan ubah `nota` atau `tetapan` kecuali diminta.
 
 Komisen ikut produk tak direkod; tab Produk tunjuk anggaran (GMV x kadar komisen keseluruhan). Senarai produk dan video GMV ialah senarai teratas TikTok Shop sahaja, jadi "tiada dalam produk teratas" tak sama dengan jualan sifar.
 

@@ -247,17 +247,21 @@ window.bangsoProduk = (pm, info, posts, mingguan) => {
 // Gabung minggu ikut bulan (bulan = bulan tarikh akhir minggu). Angka aliran dijumlah, followers ambil minggu terakhir.
 const BULAN_PENUH = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
 const BULAN_PENDEK = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
-window.bangsoBulan = (weeks, harian = []) => {
+// Bilangan video dipost antara dua tarikh (termasuk), dari tab posting_harian (tarikh, video).
+window.bangsoKiraVideo = (posting, mula, hingga) => posting.reduce((t, r) => { const d = String(r.tarikh).slice(0, 10); return d >= mula && d <= hingga ? t + (+r.video || 0) : t; }, 0);
+window.bangsoBulan = (weeks, harian = [], posting = []) => {
   // Prestasi akaun (views, likes, komen, share, profile views, followers, penonton) dari data harian TikTok Studio bila ada;
   // komisen, GMV, item dan video dari rekod mingguan.
   // Angka jualan (GMV, item, komisen...) dibahagi ikut hari: minggu = 7 hari berakhir minggu_akhir, dan minggu yang merentas
-  // dua bulan diagih ikut bilangan hari dalam setiap bulan (anggaran). video_dipost kekal ikut bulan tarikh akhir minggu.
+  // dua bulan diagih ikut bilangan hari dalam setiap bulan (anggaran). video_dipost ikut tarikh posting sebenar (tab posting_harian)
+  // bila ada; kalau tiada, jumlah video_dipost mingguan ikut bulan tarikh akhir minggu.
   const WK = ['rewards_rm', 'komisen_rm', 'gmv_rm', 'item', 'impression', 'klik', 'pembeli', 'pendapatan_rm'];
   const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const AKAUN = ['views', 'likes', 'komen', 'share', 'profile_views'];
   const has = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(+v);
   const sum = (rows, f) => { const v = rows.filter((r) => has(r[f])); return v.length ? Math.round(v.reduce((t, r) => t + +r[f], 0) * 100) / 100 : null; };
   const wBy = {}, dBy = {}, pBy = {};
+  const postAkhir = posting.reduce((t, r) => (String(r.tarikh).slice(0, 10) > t ? String(r.tarikh).slice(0, 10) : t), '');
   weeks.forEach((w) => {
     const k = String(w.minggu_akhir).slice(0, 7); (wBy[k] = wBy[k] || []).push(w);
     const akhir = new Date(String(w.minggu_akhir).slice(0, 10) + 'T00:00:00');
@@ -300,10 +304,20 @@ window.bangsoBulan = (weeks, harian = []) => {
       const d = new Date(lastW + 'T00:00:00'); d.setDate(d.getDate() + 7);
       o.lengkap = d.getMonth() + 1 !== mo;
     }
-    const vw = ws.filter((w) => has(w.video_dipost) && +w.video_dipost > 0 && has(w.pendapatan_rm));
-    const vids = vw.reduce((t, w) => t + +w.video_dipost, 0);
-    o.rm_per_video = vids ? Math.round((vw.reduce((t, w) => t + +w.pendapatan_rm, 0) / vids) * 100) / 100 : null;
-    o.video_lengkap = ws.length > 0 && ws.every((w) => has(w.video_dipost));
+    if (postAkhir) {
+      // Video ikut tarikh posting. RM / video = pendapatan dibahagi video yang dipost dalam tempoh jualan yang sama.
+      const akhirBulan = `${k}-${String(hariBulan).padStart(2, '0')}`;
+      o.video_hingga = postAkhir < akhirBulan ? postAkhir : akhirBulan;
+      o.video_dipost = o.video_hingga >= `${k}-01` ? window.bangsoKiraVideo(posting, `${k}-01`, o.video_hingga) : null;
+      const vj = o.jualan_mula ? window.bangsoKiraVideo(posting, o.jualan_mula, o.jualan_hingga) : 0;
+      o.rm_per_video = vj && has(o.pendapatan_rm) ? Math.round((o.pendapatan_rm / vj) * 100) / 100 : null;
+      o.video_lengkap = o.video_hingga === akhirBulan;
+    } else {
+      const vw = ws.filter((w) => has(w.video_dipost) && +w.video_dipost > 0 && has(w.pendapatan_rm));
+      const vids = vw.reduce((t, w) => t + +w.video_dipost, 0);
+      o.rm_per_video = vids ? Math.round((vw.reduce((t, w) => t + +w.pendapatan_rm, 0) / vids) * 100) / 100 : null;
+      o.video_lengkap = ws.length > 0 && ws.every((w) => has(w.video_dipost));
+    }
     o.purata_pendapatan = has(o.pendapatan_rm) && o.jualan_minggu ? Math.round((o.pendapatan_rm / o.jualan_minggu) * 100) / 100 : null;
     return o;
   });

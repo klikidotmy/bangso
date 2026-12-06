@@ -236,13 +236,19 @@
     calc('order_bulan').forEach((b) => { ob[b.bulan] = b; });
     // Rekod mingguan yang tak cover sebulan penuh (contoh Nov: cuma 27–30 Nov dari minggu 27 Nov–3 Dis) diganti dengan
     // export order affiliate bila ada: pendapatan = komisen settle, GMV dan item ikut order.
-    return bangsoBulan(weeks(), rows('harian')).map((x) => {
+    return bangsoBulan(weeks(), rows('harian'), rows('posting_harian')).map((x) => {
       const o = ob[x.bulan], y = { ...x, komisen_order: o ? o.komisen_rm : null, sumber_jualan: 'mingguan' };
       const liputan = x.jualan_mula ? beza(x.jualan_mula, x.jualan_hingga) : 0;
-      if (o && liputan < x.hari_bulan) Object.assign(y, { pendapatan_rm: o.komisen_rm, gmv_rm: o.gmv_rm, item: o.unit, jualan_mula: x.bulan + '-01', jualan_hingga: x.lengkap ? `${x.bulan}-${String(x.hari_bulan).padStart(2, '0')}` : String(o.akhir).slice(0, 10), jualan_dibahagi: false, sumber_jualan: 'order', rm_per_video: ok(x.video_dipost) && num(x.video_dipost) > 0 ? Math.round((o.komisen_rm / num(x.video_dipost)) * 100) / 100 : null, purata_pendapatan: Math.round((o.komisen_rm / (beza(x.bulan + '-01', String(o.akhir).slice(0, 10)) / 7)) * 100) / 100 });
+      if (o && liputan < x.hari_bulan) Object.assign(y, { pendapatan_rm: o.komisen_rm, gmv_rm: o.gmv_rm, item: o.unit, jualan_mula: x.bulan + '-01', jualan_hingga: x.lengkap ? `${x.bulan}-${String(x.hari_bulan).padStart(2, '0')}` : String(o.akhir).slice(0, 10), jualan_dibahagi: false, sumber_jualan: 'order', rm_per_video: vidOrder(x, o), purata_pendapatan: Math.round((o.komisen_rm / (beza(x.bulan + '-01', String(o.akhir).slice(0, 10)) / 7)) * 100) / 100 });
       return y;
     });
   };
+  // RM / video bulan export order: komisen settle dibahagi video yang dipost 1 haribulan hingga tarikh order terakhir.
+  function vidOrder(x, o) {
+    const post = rows('posting_harian'), akhir = String(o.akhir).slice(0, 10);
+    const v = post.length ? bangsoKiraVideo(post, x.bulan + '-01', akhir) : ok(x.video_dipost) ? num(x.video_dipost) : 0;
+    return v > 0 ? Math.round((o.komisen_rm / v) * 100) / 100 : null;
+  }
   const adaOrder = () => rows('order_mingguan').length > 0;
   const ordAkhir = (om) => om.reduce((t, r) => (String(r.tarikh).slice(0, 10) > t ? String(r.tarikh).slice(0, 10) : t), '');
   const tolakHari = (iso, n) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -293,6 +299,7 @@
     const sasaran = num(tetapan('sasaran_video_seminggu'));
     const vsPrev = (key, hari) => { const d = ubahBulan(cur, prev, key, hari); return ok(d) ? `${pill(d)} vs ${esc(prev.label)}` : ''; };
     const adaVideo = ok(cur.video_dipost);
+    const sasaranHari = cur.video_hingga ? beza(cur.bulan + '-01', cur.video_hingga) : cur.minggu * 7;
     const obCur = calc('order_bulan').find((b) => b.bulan === cur.bulan);
     const pakaiOrder = cur.sumber_jualan === 'order';
     const jualNota = cur.jualan_mula ? `${pendek(cur.jualan_mula)}–${pendek(cur.jualan_hingga)}${pakaiOrder ? ' · export order' : cur.jualan_dibahagi ? ' · anggaran' : ''}` : '';
@@ -301,7 +308,7 @@
       <div class="hero-top"><div><h2 class="hero-title">${esc(cur.julat)}</h2><p>@bangsoreview · hingga ${esc(pendek(cur.minggu_akhir))}${!adaVideo && jualNota ? ` · jualan ${esc(jualNota)}` : ''}</p></div><span class="live-chip ${lengkap ? '' : 'running'}"><i></i>${lengkap ? 'Lengkap' : 'Berjalan'}</span></div>
       <div class="hero-main"><span class="kpi-label">Pendapatan</span><span class="hero-amt money">${esc(rm2(cur.pendapatan_rm))}</span><span class="kpi-sub">${pakaiOrder ? 'komisen settle · ' : ''}${vsPrev('pendapatan_rm', hariJual)}</span></div>
       <div class="kpi-grid">
-        ${adaVideo ? `<div class="kpi"><span class="kpi-label">Video</span><span class="kpi-value money">${esc(full(cur.video_dipost))}${ok(sasaran) && cur.minggu ? `<small> / ${esc(full(sasaran * cur.minggu))}</small>` : ''}</span></div>
+        ${adaVideo ? `<div class="kpi"><span class="kpi-label">Video</span><span class="kpi-value money">${esc(full(cur.video_dipost))}${ok(sasaran) && sasaranHari ? `<small> / ${esc(full(Math.round((sasaran * sasaranHari) / 7)))}</small>` : ''}</span></div>
         <div class="kpi"><span class="kpi-label">RM / video</span><span class="kpi-value money">${esc(ok(cur.rm_per_video) ? rm2(cur.rm_per_video) : '—')}</span></div>` : `<div class="kpi"><span class="kpi-label">GMV</span><span class="kpi-value money">${esc(rmk(cur.gmv_rm))}</span><span class="kpi-sub">${vsPrev('gmv_rm', hariJual)}</span></div>
         <div class="kpi"><span class="kpi-label">Item terjual</span><span class="kpi-value money">${esc(full(cur.item))}</span><span class="kpi-sub">${vsPrev('item', hariJual)}</span></div>`}
         <div class="kpi"><span class="kpi-label">Views</span><span class="kpi-value money">${esc(compact(cur.views))}</span><span class="kpi-sub">${vsPrev('views', hariAkaun)}</span></div>
