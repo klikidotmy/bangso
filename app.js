@@ -328,6 +328,7 @@
   // supaya bulan yang baru beberapa hari tak nampak jatuh 90%.
   const hariJual = (m) => (m.jualan_mula && m.jualan_hingga ? beza(m.jualan_mula, m.jualan_hingga) : null);
   const hariAkaun = (m) => (m.hari ? m.hari : m.minggu ? m.minggu * 7 : null);
+  const hariVideo = (m) => (m.video_hingga ? beza(m.bulan + '-01', m.video_hingga) : hariAkaun(m));
   // Perubahan vs bulan sebelumnya: bulan lengkap ikut jumlah, bulan separa ikut purata sehari (sama dalam hero dan jadual).
   function ubahBulan(m, p, key, hari) {
     if (!p || !ok(m[key]) || !ok(p[key])) return null;
@@ -350,7 +351,7 @@
       { h: 'Item', n: 1, html: (m) => cell(m, ms.indexOf(m), 'item', full, hariJual) },
     ].concat([
       { h: 'Views', n: 1, html: (m) => cell(m, ms.indexOf(m), 'views', compact, hariAkaun) },
-    ], ms.some((m) => ok(m.video_dipost)) ? [{ h: 'Video', n: 1, html: (m) => cell(m, ms.indexOf(m), 'video_dipost', full, hariAkaun) }] : [], [
+    ], ms.some((m) => ok(m.video_dipost)) ? [{ h: 'Video', n: 1, html: (m) => cell(m, ms.indexOf(m), 'video_dipost', full, hariVideo) }] : [], [
       { h: 'Net fol.', n: 1, html: (m) => { const f = netF(m, ms.indexOf(m)); return `<span class="tr-v ${ok(f) ? (f >= 0 ? 'pos' : 'neg') : ''}">${ok(f) ? (f > 0 ? '+' : '') + full(f) : '—'}</span>`; } },
     ]);
     const m24 = ms.slice(-24);
