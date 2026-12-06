@@ -601,7 +601,7 @@
     const all = filteredPosts();
     const shown = all.slice(0, ui.limit);
     return `<p class="count">Menunjukkan ${full(shown.length)} daripada ${full(all.length)} posting</p>
-      ${shown.length ? `<div class="list">${shown.map((p) => `<div class="row ${num(p.views) >= 10000 ? 'hit10k' : ''}"><span class="row-ico rank-n">${esc(p.urutan_grid)}</span><span class="row-main"><span class="t">${esc(p.tajuk_cover)}</span><span class="s"><i class="sw-dot" style="background:${katColor(p.kategori)}"></i>${esc(katLabel(p.kategori))}, ${esc(p.zaman)}, gaya ${esc(p.gaya === 'Lama' ? 'lama' : String(p.gaya).charAt(0))}</span></span><span class="row-amt money">${esc(full(p.views))}</span></div>`).join('')}</div>` : '<div class="empty">Tiada posting yang padan.</div>'}
+      ${shown.length ? `<div class="list">${shown.map((p) => `<div class="row ${num(p.views) >= 10000 ? 'hit10k' : ''}"><span class="row-ico rank-n">${esc(p.urutan_grid)}</span><span class="row-main"><span class="t">${esc(p.tajuk_cover)}</span><span class="s"><i class="sw-dot" style="background:${katColor(p.kategori)}"></i>${esc(katLabel(p.kategori))}, ${esc(p.zaman)}${p.gaya ? `, gaya ${esc(p.gaya === 'Lama' ? 'lama' : String(p.gaya).charAt(0))}` : ''}</span></span><span class="row-amt money">${esc(full(p.views))}</span></div>`).join('')}</div>` : '<div class="empty">Tiada posting yang padan.</div>'}
       ${all.length > ui.limit ? '<button class="btn ghost more" data-more>Tunjuk 100 lagi</button>' : ''}`;
   }
   function postsView() {

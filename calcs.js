@@ -133,7 +133,7 @@ dash.calc('gaya_stats', {
   description: 'Median views setiap gaya video bagi setiap kategori dan semua kategori, dengan bilangan posting setiap sel.',
   fn: (posts) => {
     const median = (a) => { const s = [...a].sort((x, y) => x - y), n = s.length; return n ? Math.round(n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
-    const baru = posts.filter((p) => p.zaman === bangsoZaman(posts).slice(-1)[0] && p.gaya !== 'Lama');
+    const baru = posts.filter((p) => p.zaman === bangsoZaman(posts).slice(-1)[0] && p.gaya && p.gaya !== 'Lama'); // gaya kosong = belum dilabel
     const kods = [...new Set(baru.map((p) => String(p.gaya).charAt(0)))].sort().reverse();
     const K = [...new Set(baru.map((p) => p.kategori))]; // semua kategori; app pilih 4 utama untuk paparan
     return kods.map((kod) => {
