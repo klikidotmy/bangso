@@ -230,10 +230,18 @@
   const weeks = () => rows('mingguan').slice().sort((a, b) => String(a.minggu_akhir).localeCompare(String(b.minggu_akhir))).map((w) => ({ ...w, pendapatan_rm: income(w) }));
   const tetapan = (k) => (rows('tetapan').find((x) => x.kunci === k) || {}).nilai;
   // Komisen settle dari export order affiliate disertakan dalam setiap bulan (komisen_order) bila ada.
+  function beza(a, b) { return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5) + 1; }
   const months = () => {
     const ob = {};
     calc('order_bulan').forEach((b) => { ob[b.bulan] = b; });
-    return bangsoBulan(weeks(), rows('harian')).map((x) => ({ ...x, komisen_order: ob[x.bulan] ? ob[x.bulan].komisen_rm : null }));
+    // Rekod mingguan yang tak cover sebulan penuh (contoh Nov: cuma 27–30 Nov dari minggu 27 Nov–3 Dis) diganti dengan
+    // export order affiliate bila ada: pendapatan = komisen settle, GMV dan item ikut order.
+    return bangsoBulan(weeks(), rows('harian')).map((x) => {
+      const o = ob[x.bulan], y = { ...x, komisen_order: o ? o.komisen_rm : null, sumber_jualan: 'mingguan' };
+      const liputan = x.jualan_mula ? beza(x.jualan_mula, x.jualan_hingga) : 0;
+      if (o && liputan < x.hari_bulan) Object.assign(y, { pendapatan_rm: o.komisen_rm, gmv_rm: o.gmv_rm, item: o.unit, jualan_mula: x.bulan + '-01', jualan_hingga: String(o.akhir).slice(0, 10), jualan_dibahagi: false, sumber_jualan: 'order', rm_per_video: ok(x.video_dipost) && num(x.video_dipost) > 0 ? Math.round((o.komisen_rm / num(x.video_dipost)) * 100) / 100 : null, purata_pendapatan: Math.round((o.komisen_rm / (beza(x.bulan + '-01', String(o.akhir).slice(0, 10)) / 7)) * 100) / 100 });
+      return y;
+    });
   };
   const adaOrder = () => rows('order_mingguan').length > 0;
   const ordAkhir = (om) => om.reduce((t, r) => (String(r.tarikh).slice(0, 10) > t ? String(r.tarikh).slice(0, 10) : t), '');
@@ -285,19 +293,19 @@
     const sasaran = num(tetapan('sasaran_video_seminggu'));
     const vsPrev = (a, b) => (prev && ok(ubahPct(a, b)) ? `${pill(ubahPct(a, b))} vs ${esc(prev.label)}` : '');
     const obCur = calc('order_bulan').find((b) => b.bulan === cur.bulan);
-    const pakaiOrder = !ok(cur.pendapatan_rm) && !!obCur;
+    const pakaiOrder = cur.sumber_jualan === 'order';
     const netF = ok(cur.followers) && (ok(cur.followers_mula) || (prev && ok(prev.followers))) ? num(cur.followers) - (ok(cur.followers_mula) ? num(cur.followers_mula) : num(prev.followers)) : null;
     const hero = `<section class="hero">
       <div class="hero-top"><div><h2 class="hero-title">${esc(cur.julat)}</h2><p>@bangsoreview · hingga ${esc(pendek(cur.minggu_akhir))}</p></div><span class="live-chip ${lengkap ? '' : 'running'}"><i></i>${lengkap ? 'Lengkap' : 'Berjalan'}</span></div>
-      <div class="hero-main"><span class="kpi-label">Pendapatan</span><span class="hero-amt money">${esc(rm2(pakaiOrder ? obCur.komisen_rm : cur.pendapatan_rm))}</span><span class="kpi-sub">${pakaiOrder ? 'komisen settle' : vsPrev(cur.purata_pendapatan, prev && prev.purata_pendapatan)}</span></div>
+      <div class="hero-main"><span class="kpi-label">Pendapatan</span><span class="hero-amt money">${esc(rm2(cur.pendapatan_rm))}</span><span class="kpi-sub">${vsPrev(cur.purata_pendapatan, prev && prev.purata_pendapatan)}${pakaiOrder ? ' komisen settle' : ''}</span></div>
       <div class="kpi-grid">
         <div class="kpi"><span class="kpi-label">Video</span><span class="kpi-value money">${esc(ok(cur.video_dipost) ? full(cur.video_dipost) : '—')}${ok(sasaran) && cur.minggu ? `<small> / ${esc(full(sasaran * cur.minggu))}</small>` : ''}</span></div>
         <div class="kpi"><span class="kpi-label">RM / video</span><span class="kpi-value money">${esc(ok(cur.rm_per_video) ? rm2(cur.rm_per_video) : '—')}</span><span class="kpi-sub">${prev ? vsPrev(cur.rm_per_video, prev.rm_per_video) : ''}</span></div>
         <div class="kpi"><span class="kpi-label">Views</span><span class="kpi-value money">${esc(compact(cur.views))}</span><span class="kpi-sub">${vsPrev(cur.purata_views, prev && prev.purata_views)}</span></div>
         <div class="kpi"><span class="kpi-label">Followers</span><span class="kpi-value money">${esc(full(cur.followers))}</span><span class="kpi-sub">${ok(netF) ? pill(netF, signed) : ''}</span></div>
       </div></section>`;
-    const jualNota = cur.jualan_mula ? `${pendek(cur.jualan_mula)}–${pendek(cur.jualan_hingga)}${cur.jualan_dibahagi ? ' · anggaran' : ''}` : '';
-    const tiles = `<div class="stat-grid tiles">${stat('GMV', rmk(cur.gmv_rm))}${stat('Item terjual', full(cur.item))}${obCur ? stat('Komisen settle', rm2(obCur.komisen_rm)) + stat('Menunggu', rm2(obCur.menunggu_rm)) + stat('Batal/refund', rm2(obCur.hilang_rm), esc(pct(obCur.pct_batal))) : ''}</div>`;
+    const jualNota = cur.jualan_mula ? `${pendek(cur.jualan_mula)}–${pendek(cur.jualan_hingga)}${pakaiOrder ? ' · export order' : cur.jualan_dibahagi ? ' · anggaran' : ''}` : '';
+    const tiles = `<div class="stat-grid tiles">${stat('GMV', rmk(cur.gmv_rm))}${stat('Item terjual', full(cur.item))}${obCur ? (pakaiOrder ? '' : stat('Komisen settle', rm2(obCur.komisen_rm))) + stat('Menunggu', rm2(obCur.menunggu_rm)) + stat('Batal/refund', rm2(obCur.hilang_rm), esc(pct(obCur.pct_batal))) : ''}</div>`;
     const jualan = section('Jualan', esc(jualNota), tiles);
     const chip = (l, v) => (ok(v) ? `<span class="chip"><b class="money">${esc(v)}</b>${esc(l)}</span>` : '');
     const akaun = `<div class="chips">${chip('likes', compact(cur.likes))}${chip('komen', full(cur.komen))}${chip('share', full(cur.share))}${chip('profile views', full(cur.profile_views))}${ok(cur.penonton_sehari) ? chip('penonton/hari', compact(cur.penonton_sehari)) : ''}</div>`;
@@ -309,7 +317,6 @@
   // ---------- setiap bulan ----------
   // Jadual semua bulan: nilai + perubahan vs bulan sebelumnya. Bulan separa dibanding ikut purata sehari,
   // supaya bulan yang baru beberapa hari tak nampak jatuh 90%.
-  const beza = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5) + 1;
   const hariJual = (m) => (m.jualan_mula && m.jualan_hingga ? beza(m.jualan_mula, m.jualan_hingga) : null);
   const hariAkaun = (m) => (m.hari ? m.hari : m.minggu ? m.minggu * 7 : null);
   function trendParts(ms, cur) {
