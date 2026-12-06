@@ -11,27 +11,23 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="bangso.">
   <meta name="robots" content="noindex">
-  <link rel="manifest" href="manifest.webmanifest?v=1.9.0">
+  <link rel="manifest" href="manifest.webmanifest?v=2.0.0">
   <link rel="icon" href="icons/bangso-192.png">
   <link rel="apple-touch-icon" href="icons/bangso-touch-180.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=1.9.0">
-  <link rel="stylesheet" href="bangso.css?v=1.9.0">
+  <link rel="stylesheet" href="styles.css?v=2.0.0">
+  <link rel="stylesheet" href="bangso.css?v=2.0.0">
 </head>
 <body>
   <div id="app">
     <aside class="side" aria-label="Navigasi">
       <div class="side-logo"><span class="brand-mark">b</span><span>bangso<i class="brand-dot">.</i></span></div>
       <nav class="side-nav">
-        <button class="tab" data-tab="home"><span data-icon="home"></span><span>Bulan ni</span></button>
-        <button class="tab" data-tab="buat"><span data-icon="bolt"></span><span>Buat</span></button>
-        <button class="tab" data-tab="produk"><span data-icon="bag"></span><span>Produk</span></button>
-        <button class="tab" data-tab="analisis"><span data-icon="grid"></span><span>Analisis</span></button>
-        <button class="tab" data-tab="posts"><span data-icon="list"></span><span>Posting</span></button>
-      <button class="tab" data-tab="trend"><span data-icon="trend"></span><span>Trend</span></button>
-        <button class="tab" data-tab="trend"><span data-icon="trend"></span><span>Trend</span></button>
+        <button class="tab" data-tab="home"><span data-icon="home"></span><span>Ringkasan</span></button>
+        <button class="tab" data-tab="jualan"><span data-icon="bag"></span><span>Jualan</span></button>
+        <button class="tab" data-tab="kandungan"><span data-icon="grid"></span><span>Kandungan</span></button>
       </nav>
       <p class="side-foot" id="sideFoot"></p>
     </aside>
@@ -56,12 +52,9 @@
     </div>
 
     <nav class="tabbar" aria-label="Navigasi utama">
-      <button class="tab" data-tab="home"><span data-icon="home"></span><span>Bulan ni</span></button>
-      <button class="tab" data-tab="buat"><span data-icon="bolt"></span><span>Buat</span></button>
-      <button class="tab" data-tab="produk"><span data-icon="bag"></span><span>Produk</span></button>
-      <button class="tab" data-tab="analisis"><span data-icon="grid"></span><span>Analisis</span></button>
-      <button class="tab" data-tab="posts"><span data-icon="list"></span><span>Posting</span></button>
-      <button class="tab" data-tab="trend"><span data-icon="trend"></span><span>Trend</span></button>
+      <button class="tab" data-tab="home"><span data-icon="home"></span><span>Ringkasan</span></button>
+      <button class="tab" data-tab="jualan"><span data-icon="bag"></span><span>Jualan</span></button>
+      <button class="tab" data-tab="kandungan"><span data-icon="grid"></span><span>Kandungan</span></button>
     </nav>
   </div>
 
@@ -69,7 +62,7 @@
   <div id="toast" role="status" aria-live="polite"></div>
 
   <script>window.CALCS = {}; window.dash = { calc: function (id, o) { window.CALCS[id] = o; } };</script>
-  <script src="calcs.js?v=1.9.0"></script>
-  <script src="app.js?v=1.9.0"></script>
+  <script src="calcs.js?v=2.0.0"></script>
+  <script src="app.js?v=2.0.0"></script>
 </body>
 </html>
