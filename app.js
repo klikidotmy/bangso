@@ -332,6 +332,45 @@
     return hero + orderSection(cur.bulan, cur.julat) + akaun + harianSec + minggu + trend + rekod;
   }
 
+  // ---------- trend ----------
+  // Semua bulan dalam satu jadual: nilai + perubahan vs bulan sebelumnya. Bulan separa dibanding ikut purata sehari,
+  // supaya bulan yang baru beberapa hari tak nampak jatuh 90%.
+  const beza = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5) + 1;
+  const hariJual = (m) => (m.jualan_mula && m.jualan_hingga ? beza(m.jualan_mula, m.jualan_hingga) : null);
+  const hariAkaun = (m) => (m.hari ? m.hari : m.minggu ? m.minggu * 7 : null);
+  function trendView() {
+    const ms = months();
+    if (!ms.length) return section('Trend', 'Belum ada data bulanan.', '');
+    const netF = (m, i) => (ok(m.followers) ? (ok(m.followers_mula) ? num(m.followers) - num(m.followers_mula) : i > 0 && ok(ms[i - 1].followers) ? num(m.followers) - num(ms[i - 1].followers) : null) : null);
+    const cell = (m, i, key, fmt, hari) => {
+      const v = m[key], p = i > 0 ? ms[i - 1] : null;
+      let d = null;
+      if (p && ok(v) && ok(p[key])) {
+        if (m.lengkap) d = ubahPct(v, p[key]);
+        else { const h = hari(m), hp = hari(p); if (h && hp) d = ubahPct(num(v) / h, num(p[key]) / hp); }
+      }
+      const arrow = ok(d) ? `<span class="tr-d ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲' : '▼'}${esc(nf.format(Math.round(Math.abs(d))))}%</span>` : '';
+      return `<span class="tr-v">${esc(ok(v) ? fmt(v) : '—')}</span>${arrow}`;
+    };
+    const cols = [
+      { h: 'Bulan', html: (m) => `<span class="tr-v">${esc(m.julat)}</span>${m.lengkap ? '' : '<span class="separa">separa</span>'}` },
+      { h: 'GMV', n: 1, html: (m) => cell(m, ms.indexOf(m), 'gmv_rm', rmk, hariJual) },
+      { h: 'Komisen', n: 1, html: (m) => cell(m, ms.indexOf(m), 'pendapatan_rm', rmk, hariJual) },
+      { h: 'Item', n: 1, html: (m) => cell(m, ms.indexOf(m), 'item', full, hariJual) },
+    ].concat(adaOrder() ? [{ h: 'Komisen settle', n: 1, html: (m) => cell(m, ms.indexOf(m), 'komisen_order', rmk, hariJual) }] : [], [
+      { h: 'Views', n: 1, html: (m) => cell(m, ms.indexOf(m), 'views', compact, hariAkaun) },
+      { h: 'Video', n: 1, html: (m) => cell(m, ms.indexOf(m), 'video_dipost', full, hariAkaun) },
+      { h: 'Net fol.', n: 1, html: (m) => { const f = netF(m, ms.indexOf(m)); return `<span class="tr-v ${ok(f) ? (f >= 0 ? 'pos' : 'neg') : ''}">${ok(f) ? (f > 0 ? '+' : '') + full(f) : '—'}</span>`; } },
+    ]);
+    const m24 = ms.slice(-24);
+    const c = (title, key, fmt, kind) => card(title, chart(weekChart(m24, key, fmt, kind)));
+    const graf = section('Graf setiap bulan', `${ms.length} bulan direkod${ms.length > 24 ? ', graf tunjuk 24 bulan terkini' : ''}. Bulan separa belum lengkap.`,
+      `<div class="grid-2">${c('GMV', 'gmv_rm', rmk, 'bar')}${c('Komisen', 'pendapatan_rm', rmk, 'bar')}${c('Item terjual', 'item', full, 'bar')}${c('Views', 'views', compact, 'bar')}</div>`);
+    const jadual = section('Jadual bulanan', 'Terbaru di atas. Anak panah = perubahan vs bulan sebelumnya; bulan separa dibanding ikut purata sehari. Jualan dari rekod mingguan (minggu merentas bulan dibahagi ikut hari), views dari TikTok Studio.',
+      `<div class="card flush">${table(cols, ms.slice().reverse(), (m) => (m.lengkap ? '' : 'hl'))}</div>`);
+    return jadual + graf;
+  }
+
   // Waktu followers aktif, profil followers, video teratas (dari export TikTok Studio).
   function audienceSection() {
     const akt = rows('aktiviti_followers').filter((r) => ok(r.jam)).sort((a, b) => num(a.jam) - num(b.jam));
@@ -607,8 +646,8 @@
   }
 
   // ---------- render ----------
-  const TITLES = { home: 'Ringkasan', buat: 'Buat seterusnya', produk: 'Produk', analisis: 'Analisis', posts: 'Semua posting', settings: 'Settings' };
-  const VIEWS = { home: homeView, buat: buatView, produk: produkView, analisis: analisisView, posts: postsView, settings: settingsView };
+  const TITLES = { home: 'Ringkasan', buat: 'Buat seterusnya', produk: 'Produk', analisis: 'Analisis', posts: 'Semua posting', trend: 'Trend', settings: 'Settings' };
+  const VIEWS = { home: homeView, buat: buatView, produk: produkView, analisis: analisisView, posts: postsView, trend: trendView, settings: settingsView };
   const app = $('#app'), view = $('#view');
 
   function paintSync() {
