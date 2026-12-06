@@ -250,21 +250,38 @@ const BULAN_PENDEK = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'S
 window.bangsoBulan = (weeks, harian = []) => {
   // Prestasi akaun (views, likes, komen, share, profile views, followers, penonton) dari data harian TikTok Studio bila ada;
   // komisen, GMV, item dan video dari rekod mingguan.
-  const WK = ['rewards_rm', 'komisen_rm', 'gmv_rm', 'item', 'impression', 'klik', 'pembeli', 'video_dipost', 'pendapatan_rm'];
+  // Angka jualan (GMV, item, komisen...) dibahagi ikut hari: minggu = 7 hari berakhir minggu_akhir, dan minggu yang merentas
+  // dua bulan diagih ikut bilangan hari dalam setiap bulan (anggaran). video_dipost kekal ikut bulan tarikh akhir minggu.
+  const WK = ['rewards_rm', 'komisen_rm', 'gmv_rm', 'item', 'impression', 'klik', 'pembeli', 'pendapatan_rm'];
+  const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const AKAUN = ['views', 'likes', 'komen', 'share', 'profile_views'];
   const has = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(+v);
   const sum = (rows, f) => { const v = rows.filter((r) => has(r[f])); return v.length ? Math.round(v.reduce((t, r) => t + +r[f], 0) * 100) / 100 : null; };
-  const wBy = {}, dBy = {};
-  weeks.forEach((w) => { const k = String(w.minggu_akhir).slice(0, 7); (wBy[k] = wBy[k] || []).push(w); });
+  const wBy = {}, dBy = {}, pBy = {};
+  weeks.forEach((w) => {
+    const k = String(w.minggu_akhir).slice(0, 7); (wBy[k] = wBy[k] || []).push(w);
+    const akhir = new Date(String(w.minggu_akhir).slice(0, 10) + 'T00:00:00');
+    if (isNaN(akhir)) return;
+    const hari = {};
+    for (let i = 6; i >= 0; i--) { const d = new Date(akhir); d.setDate(d.getDate() - i); const t = ymd(d), m = t.slice(0, 7); (hari[m] = hari[m] || []).push(t); }
+    Object.entries(hari).forEach(([m, ts]) => (pBy[m] = pBy[m] || []).push({ w, f: ts.length / 7, mula: ts[0], hingga: ts[ts.length - 1] }));
+  });
+  const sumP = (parts, f) => { const v = parts.filter((p) => has(p.w[f])); return v.length ? Math.round(v.reduce((t, p) => t + +p.w[f] * p.f, 0) * 100) / 100 : null; };
   harian.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d.tarikh))).forEach((d) => { const k = String(d.tarikh).slice(0, 7); (dBy[k] = dBy[k] || []).push(d); });
   return [...new Set(Object.keys(wBy).concat(Object.keys(dBy)))].sort().map((k) => {
+    const ps = (pBy[k] || []).slice().sort((a, b) => a.mula.localeCompare(b.mula));
     const ws = (wBy[k] || []).sort((a, b) => String(a.minggu_akhir).localeCompare(String(b.minggu_akhir)));
     const ds = (dBy[k] || []).sort((a, b) => String(a.tarikh).localeCompare(String(b.tarikh)));
     const [y, mo] = k.split('-').map(Number);
     const hariBulan = new Date(y, mo, 0).getDate();
     const lastW = ws.length ? String(ws[ws.length - 1].minggu_akhir) : '', lastD = ds.length ? String(ds[ds.length - 1].tarikh) : '';
     const o = { bulan: k, minggu_akhir: lastD > lastW ? lastD : lastW, julat: `${BULAN_PENUH[mo - 1]} ${y}`, label: `${BULAN_PENDEK[mo - 1]} ${String(y).slice(2)}`, minggu: ws.length, hari: ds.length, hari_bulan: hariBulan, sumber_akaun: ds.length ? 'harian' : 'mingguan' };
-    WK.forEach((f) => { o[f] = sum(ws, f); });
+    WK.forEach((f) => { o[f] = sumP(ps, f); });
+    o.video_dipost = sum(ws, 'video_dipost');
+    o.jualan_mula = ps.length ? ps[0].mula : null;
+    o.jualan_hingga = ps.length ? ps[ps.length - 1].hingga : null;
+    o.jualan_minggu = ps.reduce((t, p) => t + p.f, 0);
+    o.jualan_dibahagi = ps.some((p) => p.f < 1);
     if (ds.length) {
       AKAUN.forEach((f) => { o[f] = sum(ds, f); });
       const lf = ds.filter((d) => has(d.followers));
@@ -287,7 +304,7 @@ window.bangsoBulan = (weeks, harian = []) => {
     const vids = vw.reduce((t, w) => t + +w.video_dipost, 0);
     o.rm_per_video = vids ? Math.round((vw.reduce((t, w) => t + +w.pendapatan_rm, 0) / vids) * 100) / 100 : null;
     o.video_lengkap = ws.length > 0 && ws.every((w) => has(w.video_dipost));
-    o.purata_pendapatan = has(o.pendapatan_rm) && ws.length ? Math.round((o.pendapatan_rm / ws.length) * 100) / 100 : null;
+    o.purata_pendapatan = has(o.pendapatan_rm) && o.jualan_minggu ? Math.round((o.pendapatan_rm / o.jualan_minggu) * 100) / 100 : null;
     return o;
   });
 };
