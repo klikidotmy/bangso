@@ -30,7 +30,7 @@ Setiap tab jadi satu senarai dalam app. Baris 1 ialah nama lajur.
 | shop | TikTok Shop 7 hari terkini |
 | produk, video_gmv | Produk dan video GMV teratas 7 hari |
 | trafik, demografi, top_followers | Sumber trafik, jantina dan umur, video yang bawa followers |
-| posts | Semua posting di grid profil: tajuk cover, views, kategori, zaman, gaya |
+| posts | Semua posting di grid profil: tajuk cover, views, kategori, zaman, gaya, `tarikh_post` (waktu Malaysia, dari ID video `id >> 32`; kosong jika video tak jumpa di grid) |
 | produk_mingguan | **Tambah, jangan timpa.** Satu baris setiap produk setiap minggu: `minggu_akhir`, `produk`, `gmv_rm`, `unit` |
 | video_mingguan | **Tambah, jangan timpa.** Satu baris setiap video GMV setiap minggu: `minggu_akhir`, `video`, `produk`, `gmv_rm`, `views` |
 | produk_info | Satu baris setiap produk: `produk` (nama sama macam produk_mingguan), `kategori`, `kata_kunci` (dipisah `\|`, dipadan dengan tajuk cover untuk kira bilangan video) |
@@ -67,7 +67,7 @@ Bulanan: prestasi akaun (views, likes, komen, share, profile views, followers, p
 2. `akaun`, `ringkasan`, `shop`, `produk`, `video_gmv`, `trafik`, `demografi`, `top_followers`: timpa dengan gambaran terkini.
 3. `produk_mingguan` dan `video_mingguan`: **tambah** baris minggu baru (salin dari senarai produk dan video GMV 7 hari). Jangan padam minggu lama.
 4. `produk_info`: untuk setiap produk baru dalam produk_mingguan, tambah satu baris dengan kategori dan kata kunci yang padan dengan tajuk cover video produk tu.
-5. `posts`: tambah posting baru di atas (urutan_grid 1 = terbaru, anjakkan yang lain), isi `kategori`, `zaman` dan `gaya`.
+5. `posts`: tambah posting baru di atas (urutan_grid 1 = terbaru, anjakkan yang lain), isi `kategori`, `zaman`, `gaya` dan `tarikh_post`.
 6. `posting_harian`: kira semula 14 hari terakhir dari profil awam @bangsoreview (lihat langkah 3b dalam KEMASKINI.md) dan timpa/tambah baris tarikh tu.
 7. Jangan ubah `nota` atau `tetapan` kecuali diminta.
 
