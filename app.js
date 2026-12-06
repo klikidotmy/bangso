@@ -229,7 +229,27 @@
   const income = (w) => (ok(w.rewards_rm) ? num(w.rewards_rm) : ok(w.komisen_rm) ? num(w.komisen_rm) : null);
   const weeks = () => rows('mingguan').slice().sort((a, b) => String(a.minggu_akhir).localeCompare(String(b.minggu_akhir))).map((w) => ({ ...w, pendapatan_rm: income(w) }));
   const tetapan = (k) => (rows('tetapan').find((x) => x.kunci === k) || {}).nilai;
-  const months = () => bangsoBulan(weeks(), rows('harian'));
+  // Komisen settle dari export order affiliate disertakan dalam setiap bulan (komisen_order) bila ada.
+  const months = () => {
+    const ob = {};
+    calc('order_bulan').forEach((b) => { ob[b.bulan] = b; });
+    return bangsoBulan(weeks(), rows('harian')).map((x) => ({ ...x, komisen_order: ob[x.bulan] ? ob[x.bulan].komisen_rm : null }));
+  };
+  const adaOrder = () => rows('order_mingguan').length > 0;
+  const ordAkhir = (om) => om.reduce((t, r) => (String(r.tarikh).slice(0, 10) > t ? String(r.tarikh).slice(0, 10) : t), '');
+  const tolakHari = (iso, n) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const postLabel = (iso) => (iso ? `post ${pendek(iso)} ${String(iso).slice(0, 4)}` : '');
+  // Satu video yang jual (order affiliate) sebagai baris senarai, dengan link ke TikTok.
+  const videoRow = (v, i) => `<a class="row" href="${esc(v.link)}" target="_blank" rel="noopener"><span class="row-ico rank-n">${i + 1}</span><span class="row-main"><span class="t">${esc(String(v.tajuk || v.produk || v.video_id).slice(0, 90))}</span><span class="s">${[v.tajuk ? esc(String(v.produk).slice(0, 48)) : '', `${esc(full(v.order))} order`, esc(postLabel(v.tarikh_post)), ok(v.views) ? `${esc(compact(v.views))} views` : '', v.masih_jual ? '<b>masih jual</b>' : ''].filter(Boolean).join(' · ')}</span></span><span class="row-amt money">${esc(rm2(v.komisen_rm))}</span></a>`;
+  function orderSection(bulan, julat) {
+    const ob = calc('order_bulan').find((b) => b.bulan === bulan);
+    if (!ob) return adaOrder() ? section(`Order affiliate, ${julat}`, 'Bulan ni belum ada dalam export order affiliate. Download export baru dari TikTok Shop (ikut tarikh order, bulan penuh).', '') : '';
+    const om = rows('order_mingguan').filter((r) => String(r.tarikh).slice(0, 7) === bulan);
+    const vids = bangsoOrderVideo(om, rows('order_produk'), rows('video_teratas')).filter((v) => v.komisen_rm > 0).slice(0, 5);
+    const stats = `<div class="stat-grid">${stat('Komisen settle', rm2(ob.komisen_rm), ok(ob.pct_shop_ads) ? `${esc(pct(ob.pct_shop_ads))} dari Shop Ads` : '')}${stat('Menunggu settle', rm2(ob.menunggu_rm), 'anggaran, order belum settle')}${stat('Hilang (batal/refund)', rm2(ob.hilang_rm), `${esc(full(ob.order_hilang))} order, ${esc(pct(ob.pct_batal))}`)}${stat('Order', full(ob.order), `${esc(full(ob.unit))} unit`)}${stat('GMV', rmk(ob.gmv_rm))}${stat('Video yang jual', full(ob.video))}</div>`;
+    const list = vids.length ? `<div style="margin-top:12px">${card('Video paling banyak komisen bulan ni', `<div class="list">${vids.map(videoRow).join('')}</div>`)}</div>` : '';
+    return section(`Order affiliate, ${julat}`, `Dari export Affiliate orders TikTok Shop, ikut tarikh order hingga ${esc(pendek(ob.akhir))}. Komisen settle ialah duit yang betul-betul masuk.`, stats + list);
+  }
   // Bulan lengkap bila minggu seterusnya selepas minggu terakhir direkod akan jatuh dalam bulan lain.
   const bulanLengkap = (mo) => !!mo.lengkap;
   const jam = (iso) => { const d = new Date(iso); if (isNaN(d)) return ''; const h = d.getHours(), mm = String(d.getMinutes()).padStart(2, '0'); return `${h % 12 || 12}:${mm} ${h < 12 ? 'PG' : 'PTG'}`; };
@@ -266,9 +286,13 @@
     const sasaran = num(tetapan('sasaran_video_seminggu'));
     const vsPrev = (a, b, unit = 'purata seminggu') => (prev && ok(ubahPct(a, b)) ? `${pill(ubahPct(a, b))} ${unit} vs ${esc(prev.julat)}` : (prev ? '' : 'bulan pertama direkod'));
     const wIn = weeks().filter((w) => String(w.minggu_akhir).slice(0, 7) === cur.bulan);
+    // Bulan tanpa rekod mingguan guna komisen settle dari export order affiliate.
+    const obCur = calc('order_bulan').find((b) => b.bulan === cur.bulan);
+    const pakaiOrder = !ok(cur.pendapatan_rm) && !!obCur;
+    const heroSub = cur.minggu ? `komisen dari TikTok Studio · ${esc(full(cur.minggu))} minggu direkod · ${vsPrev(cur.purata_pendapatan, prev && prev.purata_pendapatan)}` : pakaiOrder ? `komisen settle dari export order affiliate${obCur.menunggu_rm > 0 ? ` · ${esc(rm2(obCur.menunggu_rm))} lagi menunggu` : ''}` : 'belum ada rekod komisen untuk bulan ni';
     const hero = `<section class="hero">
-      <div class="hero-top"><div><h2 class="hero-title">Prestasi ${esc(cur.julat)}</h2><p>@bangsoreview · ${cur.hari ? `data harian ${esc(full(cur.hari))}/${esc(full(cur.hari_bulan))} hari` : `${esc(full(cur.minggu))} minggu direkod`}, hingga ${esc(pendek(cur.minggu_akhir))}${cur.minggu ? '' : ' · komisen belum direkod'}</p></div><span class="live-chip ${lengkap ? '' : 'running'}"><i></i>${lengkap ? 'Bulan lengkap' : i === ms.length - 1 ? 'Bulan berjalan' : 'Data separa'}</span></div>
-      <div class="hero-main"><span class="kpi-label">Pendapatan (komisen)</span><span class="hero-amt money">${esc(rm2(cur.pendapatan_rm))}</span><span class="kpi-sub">${cur.minggu ? `komisen dari TikTok Studio · ${esc(full(cur.minggu))} minggu direkod · ${vsPrev(cur.purata_pendapatan, prev && prev.purata_pendapatan)}` : 'belum ada rekod komisen untuk bulan ni'}</span></div>
+      <div class="hero-top"><div><h2 class="hero-title">Prestasi ${esc(cur.julat)}</h2><p>@bangsoreview · ${cur.hari ? `data harian ${esc(full(cur.hari))}/${esc(full(cur.hari_bulan))} hari` : `${esc(full(cur.minggu))} minggu direkod`}, hingga ${esc(pendek(cur.minggu_akhir))}${cur.minggu || pakaiOrder ? '' : ' · komisen belum direkod'}</p></div><span class="live-chip ${lengkap ? '' : 'running'}"><i></i>${lengkap ? 'Bulan lengkap' : i === ms.length - 1 ? 'Bulan berjalan' : 'Data separa'}</span></div>
+      <div class="hero-main"><span class="kpi-label">Pendapatan (komisen)</span><span class="hero-amt money">${esc(rm2(pakaiOrder ? obCur.komisen_rm : cur.pendapatan_rm))}</span><span class="kpi-sub">${heroSub}</span></div>
       <div class="kpi-grid">
         <div class="kpi"><span class="kpi-label">Video dipost</span><span class="kpi-value money">${esc(ok(cur.video_dipost) ? full(cur.video_dipost) : '—')}${ok(sasaran) && cur.minggu ? `<small> / ${esc(full(sasaran * cur.minggu))}</small>` : ''}</span><span class="kpi-sub">${ok(cur.video_dipost) ? (cur.video_lengkap ? `purata ${full(cur.video_dipost / cur.minggu)} seminggu` : 'ada minggu belum direkod') : 'Belum direkod'}</span></div>
         <div class="kpi"><span class="kpi-label">RM setiap video</span><span class="kpi-value money">${esc(ok(cur.rm_per_video) ? rm2(cur.rm_per_video) : '—')}</span><span class="kpi-sub">${ok(cur.rm_per_video) ? (prev && ok(prev.rm_per_video) ? `${pill(ubahPct(cur.rm_per_video, prev.rm_per_video))} vs ${esc(prev.julat)}` : '') : 'Perlu bilangan video'}</span></div>
@@ -289,7 +313,7 @@
     const m24 = ms.slice(-24);
     const c = (title, key, fmt, kind) => card(title, chart(weekChart(m24, key, fmt, kind)));
     const trend = section('Trend setiap bulan', ms.length < 2 ? 'Baru satu bulan direkod. Trend mula nampak bulan depan.' : `${ms.length} bulan direkod${ms.length > 24 ? ', graf tunjuk 24 bulan terkini' : ''}. Bulan berjalan belum lengkap.`,
-      `<div class="grid-2">${c('Pendapatan', 'pendapatan_rm', rmk, 'bar')}${c('Purata pendapatan seminggu', 'purata_pendapatan', rmk, 'bar')}${c('Video dipost', 'video_dipost', full, 'bar')}${c('Views', 'views', compact, 'bar')}${c('Followers akhir bulan', 'followers', full, 'line')}${c('Penonton sehari (purata)', 'penonton_sehari', compact, 'bar')}</div>`);
+      `<div class="grid-2">${c('Pendapatan', 'pendapatan_rm', rmk, 'bar')}${adaOrder() ? c('Komisen settle (order affiliate)', 'komisen_order', rmk, 'bar') : ''}${c('Purata pendapatan seminggu', 'purata_pendapatan', rmk, 'bar')}${c('Video dipost', 'video_dipost', full, 'bar')}${c('Views', 'views', compact, 'bar')}${c('Followers akhir bulan', 'followers', full, 'line')}${c('Penonton sehari (purata)', 'penonton_sehari', compact, 'bar')}</div>`);
     const rekod = section('Rekod setiap bulan', 'Terbaru di atas. Prestasi akaun dari data harian TikTok Studio; komisen, GMV dan video dari rekod mingguan.', `<div class="card flush">${table([
       { h: 'Bulan', get: (r) => r.julat },
       { h: 'Views', n: 1, get: (r) => compact(r.views) },
@@ -302,8 +326,8 @@
       { h: 'Video', n: 1, get: (r) => full(r.video_dipost) },
       { h: 'GMV', n: 1, get: (r) => rmk(r.gmv_rm) },
       { h: 'Komisen', n: 1, get: (r) => rm2(r.pendapatan_rm) },
-    ], ms.slice().reverse(), (r) => (r.bulan === cur.bulan ? 'hl' : ''))}</div>`);
-    return hero + akaun + harianSec + minggu + trend + rekod;
+    ].concat(adaOrder() ? [{ h: 'Komisen (order)', n: 1, get: (r) => rm2(r.komisen_order) }] : []), ms.slice().reverse(), (r) => (r.bulan === cur.bulan ? 'hl' : ''))}</div>`);
+    return hero + orderSection(cur.bulan, cur.julat) + akaun + harianSec + minggu + trend + rekod;
   }
 
   // Waktu followers aktif, profil followers, video teratas (dari export TikTok Studio).
@@ -350,10 +374,14 @@
       r.video > 0 ? `${esc(full(r.video))} video · ${esc(full(r.unit))} unit${r.video <= 2 ? ' · <b>video masih sikit</b>' : ''}` : `${r.ada_kata_kunci ? '0 video padan, semak kata kunci' : 'kata kunci belum diset'} dalam tab produk_info · ${esc(full(r.unit))} unit`,
       r.video > 0 ? `${rmk(r.gmv_per_video)}/video` : rmk(r.gmv_4m))), 'Belum ada produk yang jual dalam rekod.');
 
-    const angle = vj.slice(0, 6);
-    const angleHtml = list(angle.map((v) => item(v.video,
+    // Ulang angle: guna export order affiliate (komisen sebenar setiap video, 28 hari terakhir) bila ada; kalau tak, senarai video GMV mingguan.
+    const om = rows('order_mingguan');
+    const akhirOrder = ordAkhir(om);
+    const angleOrder = om.length ? bangsoOrderVideo(om.filter((r) => String(r.tarikh).slice(0, 10) > tolakHari(akhirOrder, 28)), rows('order_produk'), rows('video_teratas')).filter((v) => v.komisen_rm > 0).slice(0, 6) : [];
+    const angleHtml = angleOrder.length ? `<div class="list">${angleOrder.map(videoRow).join('')}</div>` : list(vj.slice(0, 6).map((v) => item(v.video,
       `${v.produk ? esc(v.produk) + ' · ' : ''}${v.minggu > 1 ? `jual ${esc(full(v.minggu))} minggu` : 'jual minggu ni'}${v.terkini && v.minggu > 1 ? ' · <b>masih jual</b>' : ''}${ok(v.views) ? ` · ${esc(compact(v.views))} views` : ''}`,
       rmk(v.gmv))), 'Belum ada video GMV direkod.');
+    const angleSub = angleOrder.length ? `Video paling banyak komisen dalam 28 hari terakhir export order (hingga ${esc(pendek(akhirOrder))}). Guna hook dan angle sama untuk produk serupa.` : 'Video paling banyak jual. Guna hook dan angle sama untuk produk serupa.';
 
     const label = { berhenti: 'Berhenti', tukar_produk: 'Views ada, tukar produk', uji: 'Masih uji', jual: 'Ada jualan' };
     const stop = kj.filter((r) => r.status === 'berhenti' || r.status === 'tukar_produk');
@@ -361,7 +389,7 @@
       `${esc(full(r.posting))} posting · median ${esc(full(r.median))} views · tiada dalam produk teratas`, label[r.status], r.status === 'berhenti' ? 'stop' : '')), 'Takde kategori yang patut dihentikan buat masa ni.');
 
     return section('Buat lagi', `Produk yang jual dalam ${esc(tempoh)}, disusun ikut GMV setiap video. Produk yang baru ada 1 hingga 2 video ditanda: buat VO baru dari footage sedia ada.`, card('Senarai kerja', lagiHtml)) +
-      section('Ulang angle', 'Video paling banyak jual. Guna hook dan angle sama untuk produk serupa.', card('Video pemenang', angleHtml)) +
+      section('Ulang angle', angleSub, card('Video pemenang', angleHtml)) +
       section('Berhenti atau tukar', `Kategori zaman ${esc(baruLabel())} yang dah 5 posting ke atas tapi tiada produk dalam senarai produk teratas TikTok Shop.`, card('Semak semula', stopHtml)) +
       section('Semua kategori', `GMV ${esc(tempoh)} berbanding posting zaman ${esc(baruLabel())}.`, `<div class="card flush">${table([
         { h: 'Kategori', html: (r) => catCell(r.kategori) },
@@ -382,7 +410,20 @@
     const kadar = bangsoKadar(cur ? rows('mingguan').filter(inMonth) : rows('mingguan'));
     const tiada = pr.filter((r) => !r.ada_kata_kunci).length;
     const sw = `<div class="seg mode" role="group" aria-label="Tempoh produk">${[[0, ms.length ? bulanDipilih(ms).julat : 'Bulan'], [1, 'Sepanjang masa']].map(([v, l]) => `<button data-produk-semua="${v}" class="${!!ui.produkSemua === !!v ? 'on' : ''}" aria-pressed="${!!ui.produkSemua === !!v}">${esc(l)}</button>`).join('')}</div>`;
-    return `<div class="mode-bar">${sw}</div>` + section(cur ? `Produk ${cur.julat}` : 'Semua produk, sepanjang masa', `Komisen ialah anggaran: GMV x kadar komisen keseluruhan (${ok(kadar) ? pct(kadar * 100) : '—'}). Bilangan video dikira ikut kata kunci dalam tab produk_info${tiada ? `, ${tiada} produk belum ada kata kunci` : ''}.`,
+    // Produk ikut export order affiliate: komisen sebenar, video yang betul-betul jual, kadar batal.
+    const omP = rows('order_mingguan').filter((r) => !cur || String(r.tarikh).slice(0, 7) === cur.bulan);
+    const op = omP.length ? bangsoOrderProduk(omP, rows('order_produk')) : [];
+    const ordSec = !op.length ? (adaOrder() && cur ? section(`Produk ikut order, ${cur.julat}`, 'Bulan ni belum ada dalam export order affiliate.', '') : '') : section(cur ? `Produk ikut order, ${cur.julat}` : 'Produk ikut order, semua export', `Dari export Affiliate orders TikTok Shop. Komisen ialah komisen settle; video ialah bilangan video yang ada order produk tu. Batal ialah peratus order yang batal atau refund. ${op.length > 30 ? `30 teratas daripada ${op.length} produk.` : ''}`,
+      `<div class="card flush">${table([
+        { h: 'Produk', html: (r) => `${esc(String(r.produk).slice(0, 70))}<br><span class="sub">${esc(r.kedai)}${r.kadar ? ` · ${esc(r.kadar)}` : ''}</span>` },
+        { h: 'Komisen', n: 1, get: (r) => rm2(r.komisen_rm) },
+        { h: 'Order', n: 1, get: (r) => full(r.order) },
+        { h: 'Video', n: 1, get: (r) => full(r.video) },
+        { h: 'RM/video', n: 1, get: (r) => rm2(r.komisen_per_video) },
+        { h: 'Batal', n: 1, html: (r) => (r.order >= 10 && r.pct_batal >= 15 ? `<b>${esc(pct(r.pct_batal))}</b>` : esc(pct(r.pct_batal))) },
+        { h: 'Terakhir', get: (r) => (r.terakhir ? pendek(r.terakhir) : '—') },
+      ], op.slice(0, 30))}</div>`);
+    return `<div class="mode-bar">${sw}</div>` + ordSec + section(cur ? `Produk ${cur.julat}` : 'Semua produk, sepanjang masa', `Komisen ialah anggaran: GMV x kadar komisen keseluruhan (${ok(kadar) ? pct(kadar * 100) : '—'}). Bilangan video dikira ikut kata kunci dalam tab produk_info${tiada ? `, ${tiada} produk belum ada kata kunci` : ''}.`,
       `<div class="card flush">${table([
         { h: 'Produk', html: (r) => `${esc(r.produk)}${r.kategori ? `<br><span class="sub">${esc(katLabel(r.kategori))}</span>` : ''}` },
         { h: 'GMV', n: 1, get: (r) => rmk(r.gmv) },
@@ -408,7 +449,7 @@
     const rules = (list) => (list.length ? `<ol class="rules">${list.map((x, i) => `<li><span class="n">${i + 1}</span><span>${fillNota(x.teks)}</span></li>`).join('')}</ol>` : '<p class="muted">Belum ada nota. Tambah baris dalam tab nota Sheet.</p>');
     const kes = card('Kesimpulan', rules(notaList('kesimpulan')), notaTarikh ? `Analisis ${pendek(notaTarikh)} ${notaTarikh.slice(0, 4)}, angka ikut data terkini` : '');
     const next = card('Langkah seterusnya', rules(notaList('langkah')));
-    return studioSection() + audienceSection() + lead + `<div class="grid-2"><section class="section">${kes}</section><section class="section">${next}</section></div>` + contentView() + shopSection() +
+    return studioSection() + audienceSection() + lead + `<div class="grid-2"><section class="section">${kes}</section><section class="section">${next}</section></div>` + contentView() + shopSection() + orderAnalisis() +
       `<section class="section"><button class="btn ghost more" data-go="posts">Lihat semua posting</button></section>`;
   }
 
@@ -478,6 +519,28 @@
     const vids = rows('video_gmv');
     return section('TikTok Shop', esc(s.julat || '7 hari terkini'), '') + hero + buyers + `<div class="grid-2">${section('GMV ikut produk', '7 hari', card('Produk', rank(prod, { label: (r) => r.produk, value: (r) => num(r.gmv_rm) || 0, text: (r) => `${rmk(r.gmv_rm)}, ${r.unit} unit`, color: () => 'var(--bar)', tip: (r) => [['GMV', rmk(r.gmv_rm)], ['Unit', full(r.unit)]] })))}
       ${section('Video paling banyak jual', '7 hari.', `<div class="list">${vids.map((v, i) => `<div class="row"><span class="row-ico rank-n">${i + 1}</span><span class="row-main"><span class="t">${esc(v.video)}</span><span class="s">${ok(v.views) ? `${esc(compact(v.views))} views` : 'Views tak direkod'}</span></span><span class="row-amt money">${esc(rmk(v.gmv_rm))}</span></div>`).join('')}</div>`)}</div>`;
+  }
+
+  // Semua video yang jual dalam export order affiliate, dengan komisen setiap 1,000 views.
+  function orderAnalisis() {
+    const om = rows('order_mingguan');
+    if (!om.length) return '';
+    const ov = calc('order_video');
+    const tarikh = om.map((r) => String(r.tarikh).slice(0, 10)).sort();
+    tarikh[0] = tarikh[0].slice(0, 8) + '01'; // tempoh pertama bermula 1 haribulan (export ikut bulan penuh)
+    const tot = ov.reduce((t, v) => t + v.komisen_rm, 0);
+    const top10 = ov.slice(0, 10).reduce((t, v) => t + v.komisen_rm, 0);
+    const vids = table([
+      { h: 'Video', html: (r) => `<a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(String(r.tajuk || r.produk).slice(0, 70))}</a><br><span class="sub">${esc(r.tajuk ? String(r.produk).slice(0, 50) : '')}${r.produk_lain ? ` +${r.produk_lain} produk` : ''}${r.tarikh_post ? ` · ${esc(postLabel(r.tarikh_post))}` : ''}</span>` },
+      { h: 'Komisen', n: 1, get: (r) => rm2(r.komisen_rm) },
+      { h: 'Order', n: 1, get: (r) => full(r.order) },
+      { h: 'Batal', n: 1, get: (r) => pct(r.pct_batal) },
+      { h: 'Views', n: 1, get: (r) => compact(r.views) },
+      { h: 'RM/1K views', n: 1, get: (r) => rm2(r.rm_per_1k) },
+      { h: 'Terakhir jual', get: (r) => (r.terakhir ? pendek(r.terakhir) : '—') },
+    ], ov.slice(0, 25), (r) => (r.masih_jual ? 'hl' : ''));
+    return section('Video yang jual, order affiliate', `Export ${esc(pendek(tarikh[0]))} ${esc(tarikh[0].slice(0, 4))} hingga ${esc(pendek(tarikh[tarikh.length - 1]))}: ${m(full(ov.length))} video ada jualan, 10 teratas bawa ${m(pct(tot ? (100 * top10) / tot : null))} komisen. Baris berwarna masih jual dalam 14 hari terakhir. Views dan RM/1K views hanya untuk video dalam senarai video teratas; views sepanjang hayat, komisen dalam tempoh export sahaja.`,
+      `<div class="card flush">${vids}</div>`);
   }
 
   function filteredPosts() {

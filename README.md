@@ -39,6 +39,8 @@ Setiap tab jadi satu senarai dalam app. Baris 1 ialah nama lajur.
 | video_teratas | Video teratas sepanjang masa dari export Content: `dikemaskini`, `tajuk`, `link`, `tarikh_post` (dikira dari ID video), `views`, `likes`, `komen`, `share`. Timpa setiap kali export baru |
 | aktiviti_followers | Purata followers aktif ikut jam (`jam`, `aktif_purata`, `tempoh`). Timpa |
 | followers_profil | `jenis` (jantina / negara), `label`, `pct`, `dikemaskini`. Timpa |
+| order_mingguan | Dari export **Affiliate orders** TikTok Shop (skrip `tools/order_affiliate.py`). Satu baris setiap video x produk x tempoh: `tarikh` (hari akhir minggu Isnin–Ahad, dipotong di hujung bulan), `video_id`, `product_id` (berawalan `id:`), `order`, `unit`, `gmv_rm`, `komisen_rm` (settle), `menunggu_rm` (anggaran Pending), `hilang_rm` (anggaran batal/refund), `order_hilang`, `order_shop_ads`, `komisen_shop_ads_rm`. Bulan dalam export baru menggantikan bulan sama |
+| order_produk | `product_id`, `produk`, `kedai`, `kadar` untuk setiap produk dalam order_mingguan. Tambah produk baru, timpa yang sama |
 | nota | Kesimpulan dan langkah seterusnya di skrin Ringkasan: `bahagian` (kesimpulan / langkah), `urutan`, `teks`, `tarikh` |
 
 ### Peraturan zaman dan kategori
@@ -75,3 +77,15 @@ Komisen ikut produk tak direkod; tab Produk tunjuk anggaran (GMV x kadar komisen
 - `calcs.js`: kiraan dari senarai posting (median, kategori, zaman, gaya, taburan)
 - `styles.css`: tema baki. (navy, biru brand, Inter); `bangso.css`: komponen tambahan
 - `sw.js`, `manifest.webmanifest`, `icons/`: PWA, boleh dibuka offline dengan data terakhir
+
+### Import export Affiliate orders (TikTok Shop)
+
+TikTok Shop > Affiliate > Orders > Export. Pilih **tarikh order** (bukan tarikh settle) dan **bulan penuh** (mula 1 haribulan), supaya order batal dan Pending pun masuk dan setiap bulan lengkap. Lepas tu:
+
+1. `python3 -I tools/order_affiliate.py fail.xlsx OUT_DIR --sedia sedia.json` (`sedia.json` = isi tab order_mingguan sekarang dari `get_values`, termasuk header). Bulan yang ada dalam export baru menggantikan bulan sama; bulan lain dikekalkan. Order Pending dalam export lama bertukar jadi settle atau hilang bila bulan tu didownload semula.
+2. Tulis `OUT_DIR/order_mingguan.json` ke tab order_mingguan (timpa semua, kosongkan baris lebihan) dan tambah produk baru dari `order_produk.json` ke tab order_produk.
+
+Data ni digabung ikut minggu supaya Sheet kecil (sekitar 180 baris sebulan, bukan satu baris setiap order). Fail export (ada maklumat order) tak disimpan dalam repo.
+
+App guna data ni untuk: komisen settle, menunggu dan hilang setiap bulan (Ringkasan; bulan tanpa rekod mingguan guna komisen settle ni sebagai pendapatan), video paling banyak komisen (Ringkasan dan Buat > Ulang angle, 28 hari terakhir export), produk ikut komisen sebenar dengan bilangan video yang betul-betul jual dan kadar batal (Produk), dan semua video yang jual dengan RM setiap 1,000 views (Analisis; views dari video_teratas).
+

@@ -335,3 +335,128 @@ dash.calc('kategori_jualan', {
     }).sort((a, b) => b.gmv_per_posting - a.gmv_per_posting || b.posting - a.posting);
   },
 });
+
+// ---------- order affiliate (export "Affiliate orders" TikTok Shop) ----------
+// Tab order_mingguan: satu baris setiap video x produk x tempoh (minggu Isnin–Ahad dipotong di hujung bulan).
+// komisen_rm = komisen settle (duit sebenar). menunggu_rm = anggaran order Pending. hilang_rm = anggaran order Ineligible (batal/refund).
+// ID disimpan dengan awalan "id:" supaya Sheet tak bundarkan nombor 19 digit.
+window.bangsoId = (v) => String(v == null ? '' : v).replace(/^id:/, '').trim();
+// Tarikh post video dari ID TikTok: id >> 32 = saat Unix.
+window.bangsoTarikhVideo = (id) => {
+  try { const s = Number(BigInt(id) >> 32n); return s > 1.4e9 && s < 2.2e9 ? new Date(s * 1000).toISOString().slice(0, 10) : ''; } catch (e) { return ''; }
+};
+const ORD_N = ['order', 'unit', 'gmv_rm', 'komisen_rm', 'menunggu_rm', 'hilang_rm', 'order_hilang', 'order_shop_ads', 'komisen_shop_ads_rm'];
+const ordTarikh = (r) => String(r.tarikh || '').slice(0, 10);
+const ordSum = (o, r) => { ORD_N.forEach((k) => { o[k] = (o[k] || 0) + (+r[k] || 0); }); return o; };
+const ordBundar = (o) => { ['gmv_rm', 'komisen_rm', 'menunggu_rm', 'hilang_rm', 'komisen_shop_ads_rm'].forEach((k) => { o[k] = Math.round((o[k] || 0) * 100) / 100; }); return o; };
+// Peratus order batal/refund ikut bilangan order.
+const ordBatal = (o) => (o.order ? Math.round((1000 * o.order_hilang) / o.order) / 10 : null);
+
+window.bangsoOrderBulan = (om) => {
+  const by = {};
+  om.forEach((r) => {
+    const t = ordTarikh(r);
+    if (!/^\d{4}-\d{2}/.test(t)) return;
+    const k = t.slice(0, 7);
+    const o = by[k] || (by[k] = { bulan: k, video: new Set(), akhir: '' });
+    ordSum(o, r);
+    if (bangsoId(r.video_id) && +r.order > 0) o.video.add(bangsoId(r.video_id));
+    if (t > o.akhir) o.akhir = t;
+  });
+  return Object.values(by).sort((a, b) => a.bulan.localeCompare(b.bulan)).map((o) => ordBundar({
+    ...o,
+    video: o.video.size,
+    pct_batal: ordBatal(o),
+    pct_shop_ads: o.komisen_rm ? Math.round((1000 * o.komisen_shop_ads_rm) / o.komisen_rm) / 10 : null,
+  }));
+};
+
+// Setiap video: jumlah order, komisen dan produk dalam tempoh dipilih, dengan tajuk dan views dari video_teratas bila ada.
+window.bangsoOrderVideo = (om, op, vt) => {
+  const nama = {};
+  op.forEach((p) => { nama[bangsoId(p.product_id)] = p.produk; });
+  const info = {};
+  vt.forEach((v) => { const m = String(v.link || '').match(/\/video\/(\d+)/); if (m) info[m[1]] = v; });
+  const akhirData = om.reduce((t, r) => (ordTarikh(r) > t ? ordTarikh(r) : t), '');
+  const by = {};
+  om.forEach((r) => {
+    const id = bangsoId(r.video_id);
+    if (!id) return;
+    const o = by[id] || (by[id] = { video_id: id, produk: {}, pertama: '', terakhir: '' });
+    ordSum(o, r);
+    const p = bangsoId(r.product_id);
+    o.produk[p] = (o.produk[p] || 0) + (+r.komisen_rm || 0) + (+r.menunggu_rm || 0) + 0.001 * (+r.order || 0);
+    const t = ordTarikh(r);
+    if (+r.order > 0) {
+      if (!o.pertama || t < o.pertama) o.pertama = t;
+      if (t > o.terakhir) o.terakhir = t;
+    }
+  });
+  return Object.values(by).map((o) => {
+    const ps = Object.keys(o.produk).sort((a, b) => o.produk[b] - o.produk[a]);
+    const v = info[o.video_id] || {};
+    const views = v.views === null || v.views === undefined || v.views === '' ? null : +v.views;
+    const d = new Date(akhirData + 'T00:00:00'); d.setDate(d.getDate() - 13);
+    return ordBundar({
+      ...o,
+      produk: nama[ps[0]] || '',
+      produk_lain: ps.length - 1,
+      tajuk: v.tajuk || '',
+      views,
+      tarikh_post: bangsoTarikhVideo(o.video_id),
+      link: 'https://www.tiktok.com/@bangsoreview/video/' + o.video_id,
+      pct_batal: ordBatal(o),
+      masih_jual: !!o.terakhir && o.terakhir >= d.toISOString().slice(0, 10),
+      rm_per_1k: views > 0 ? Math.round(((o.komisen_rm + o.menunggu_rm) / views) * 100000) / 100 : null,
+    });
+  }).sort((a, b) => b.komisen_rm - a.komisen_rm || b.order - a.order);
+};
+
+// Setiap produk: komisen sebenar, bilangan video yang betul-betul jual produk tu, dan kadar batal.
+window.bangsoOrderProduk = (om, op) => {
+  const info = {};
+  op.forEach((p) => { info[bangsoId(p.product_id)] = p; });
+  const by = {};
+  om.forEach((r) => {
+    const id = bangsoId(r.product_id);
+    if (!id) return;
+    const o = by[id] || (by[id] = { product_id: id, video: new Set(), terakhir: '' });
+    ordSum(o, r);
+    if (bangsoId(r.video_id) && +r.order > 0) o.video.add(bangsoId(r.video_id));
+    if (+r.order > 0 && ordTarikh(r) > o.terakhir) o.terakhir = ordTarikh(r);
+  });
+  return Object.values(by).map((o) => {
+    const i = info[o.product_id] || {};
+    const k = i.kadar;
+    return ordBundar({
+      ...o,
+      produk: i.produk || o.product_id,
+      kedai: i.kedai || '',
+      kadar: typeof k === 'number' ? (Math.round(k * 1000) / 10) + '%' : String(k || ''),
+      video: o.video.size,
+      pct_batal: ordBatal(o),
+      komisen_per_video: o.video.size ? Math.round(((o.komisen_rm + o.menunggu_rm) / o.video.size) * 100) / 100 : null,
+    });
+  }).sort((a, b) => b.komisen_rm - a.komisen_rm || b.order - a.order);
+};
+
+dash.calc('order_bulan', {
+  inputs: ['order_mingguan'],
+  title: 'Order affiliate setiap bulan',
+  description: 'Dari export Affiliate orders TikTok Shop: order, GMV, komisen settle, komisen menunggu, komisen hilang (batal/refund), bahagian komisen dari Shop Ads, dan bilangan video yang jual, ikut bulan order.',
+  fn: (om) => window.bangsoOrderBulan(om),
+});
+
+dash.calc('order_video', {
+  inputs: ['order_mingguan', 'order_produk', 'video_teratas'],
+  title: 'Video yang jual (order affiliate)',
+  description: 'Setiap video yang ada order dalam export: komisen settle dan menunggu, order, produk utama, tarikh post (dari ID video), views dan komisen setiap 1,000 views bila video ada dalam senarai video teratas.',
+  fn: (om, op, vt) => window.bangsoOrderVideo(om, op, vt),
+});
+
+dash.calc('order_produk_ringkas', {
+  inputs: ['order_mingguan', 'order_produk'],
+  title: 'Produk ikut order affiliate',
+  description: 'Setiap produk dalam export: komisen settle, order, bilangan video yang jual produk tu, komisen setiap video, dan peratus order batal atau refund.',
+  fn: (om, op) => window.bangsoOrderProduk(om, op),
+});
