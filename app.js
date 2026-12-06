@@ -620,6 +620,7 @@
   }
 
   function render() {
+    hideTip();
     document.body.classList.toggle('private', !!ui.private);
     $('#privacyBtn').innerHTML = icon(ui.private ? 'eyeOff' : 'eye');
     $('#settingsBtn').innerHTML = icon('gear');
@@ -694,10 +695,13 @@
   });
 
   // Tooltips: one floating box for every mark that carries data-tip-t.
+  // Di phone (sentuh) tooltip muncul bila ketik, hilang sendiri selepas 2.5 saat, bila ketik tempat lain, scroll atau tukar skrin.
   const tip = $('#tip');
-  document.addEventListener('pointermove', (e) => {
+  let tipT = 0;
+  const hideTip = () => { clearTimeout(tipT); tip.hidden = true; };
+  function showTip(e) {
     const t = e.target.closest && e.target.closest('[data-tip-t]');
-    if (!t || ui.private) { tip.hidden = true; return; }
+    if (!t || ui.private) { hideTip(); return; }
     tip.replaceChildren();
     const h = document.createElement('b'); h.textContent = t.dataset.tipT; tip.appendChild(h);
     (t.dataset.tipV || '').split('\u0002').filter(Boolean).forEach((p) => {
@@ -713,9 +717,14 @@
     if (x + w > window.innerWidth - 8) x = Math.max(8, e.clientX - w - 14);
     if (y < 8) y = e.clientY + 18;
     tip.style.left = x + 'px'; tip.style.top = y + 'px';
-  });
-  document.addEventListener('pointerleave', () => { tip.hidden = true; });
-  window.addEventListener('scroll', () => { tip.hidden = true; }, { passive: true });
+    clearTimeout(tipT);
+    if (e.pointerType !== 'mouse') tipT = setTimeout(hideTip, 2500);
+  }
+  document.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') showTip(e); });
+  document.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; showTip(e); });
+  document.addEventListener('pointerleave', hideTip);
+  document.addEventListener('scroll', hideTip, { passive: true, capture: true });
+  document.addEventListener('visibilitychange', hideTip);
 
   let lastW = window.innerWidth, rt = 0;
   window.addEventListener('resize', () => {
