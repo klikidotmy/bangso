@@ -258,6 +258,9 @@
     return bangsoBulan(weeks(), rows('harian'), rows('posting_harian')).map((x) => {
       const o = ob[x.bulan], y = { ...x, komisen_order: o ? o.komisen_rm : null, sumber_jualan: 'mingguan' };
       const liputan = x.jualan_mula ? beza(x.jualan_mula, x.jualan_hingga) : 0;
+      const akhirBulan = `${x.bulan}-${String(x.hari_bulan).padStart(2, '0')}`;
+      // Export order yang cover sebulan penuh menjadikan jualan bulan tu lengkap walaupun data harian akaun separa.
+      if (o && liputan < x.hari_bulan && String(o.akhir).slice(0, 10) === akhirBulan) y.lengkap = true;
       if (o && liputan < x.hari_bulan) Object.assign(y, { pendapatan_rm: o.komisen_rm, gmv_rm: o.gmv_rm, item: o.unit, jualan_mula: x.bulan + '-01', jualan_hingga: x.lengkap ? `${x.bulan}-${String(x.hari_bulan).padStart(2, '0')}` : String(o.akhir).slice(0, 10), jualan_dibahagi: false, sumber_jualan: 'order', rm_per_video: vidOrder(x, o), purata_pendapatan: Math.round((o.komisen_rm / (beza(x.bulan + '-01', String(o.akhir).slice(0, 10)) / 7)) * 100) / 100 });
       return y;
     });
