@@ -84,7 +84,7 @@ Komisen ikut produk tak direkod; tab Produk tunjuk anggaran (GMV x kadar komisen
 
 TikTok Shop > Affiliate > Orders > Export. Pilih **tarikh order** (bukan tarikh settle) dan **bulan penuh** (mula 1 haribulan), supaya order batal dan Pending pun masuk dan setiap bulan lengkap. Lepas tu:
 
-1. `python3 -I tools/order_affiliate.py fail.xlsx OUT_DIR --sedia sedia.json` (`sedia.json` = isi tab order_mingguan sekarang dari `get_values`, termasuk header). Bulan yang ada dalam export baru menggantikan bulan sama; bulan lain dikekalkan. Order Pending dalam export lama bertukar jadi settle atau hilang bila bulan tu didownload semula.
+1. `python3 -I tools/order_affiliate.py fail.xlsx OUT_DIR --sedia sedia.json` (`sedia.json` = isi tab order_mingguan sekarang dari `get_values`, termasuk header). Bulan yang ada dalam export baru menggantikan bulan sama; bulan lain dikekalkan. Order Pending dalam export lama bertukar jadi settle atau hilang bila bulan tu didownload semula. Export tengah bulan pun boleh: minggu yang belum habis dilabel tarikh order terakhir, dan bulan tu diganti bila export penuh masuk.
 2. Tulis `OUT_DIR/order_mingguan.json` ke tab order_mingguan (timpa semua, kosongkan baris lebihan) dan tambah produk baru dari `order_produk.json` ke tab order_produk.
 
 Data ni digabung ikut minggu supaya Sheet kecil (sekitar 180 baris sebulan, bukan satu baris setiap order). Fail export (ada maklumat order) tak disimpan dalam repo.

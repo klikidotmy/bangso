@@ -89,15 +89,19 @@ def main():
     if miss:
         sys.exit('Lajur tiada dalam export: ' + ', '.join(miss))
 
+    baca = lambda r: dt.datetime.strptime(r['Order date'], '%d/%m/%Y %H:%M:%S').date()
+    # Minggu yang belum habis dilabel tarikh order terakhir dalam export, supaya app tak tunjuk tarikh yang belum sampai.
+    akhir = max(map(baca, rows))
+
     g = collections.OrderedDict()
     prod = {}
     kadar = collections.defaultdict(collections.Counter)
     bulan = set()
     for r in rows:
-        d = dt.datetime.strptime(r['Order date'], '%d/%m/%Y %H:%M:%S').date()
+        d = baca(r)
         bulan.add(d.strftime('%Y-%m'))
         pid = str(r['Product ID'] or '')
-        key = (tempoh_akhir(d).isoformat(), str(r['Content ID'] or ''), pid)
+        key = (min(tempoh_akhir(d), akhir).isoformat(), str(r['Content ID'] or ''), pid)
         o = g.setdefault(key, {'orders': set(), 'hilang': set(), 'ads': set(), 'unit': 0, 'gmv': 0.0, 'kom': 0.0,
                                'tunggu': 0.0, 'hilang_rm': 0.0, 'kom_ads': 0.0})
         st = r['Order settlement status']
