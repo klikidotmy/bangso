@@ -265,7 +265,8 @@ window.bangsoBulan = (weeks, harian = [], posting = []) => {
   weeks.forEach((w) => {
     const k = String(w.minggu_akhir).slice(0, 7); (wBy[k] = wBy[k] || []).push(w);
     const akhir = new Date(String(w.minggu_akhir).slice(0, 10) + 'T00:00:00');
-    if (isNaN(akhir)) return;
+    // Minggu tanpa angka jualan (cth. baris dari Zernio) tak dikira dalam tempoh jualan, supaya RM / video dan purata tak jatuh.
+    if (isNaN(akhir) || !WK.some((f) => has(w[f]))) return;
     const hari = {};
     for (let i = 6; i >= 0; i--) { const d = new Date(akhir); d.setDate(d.getDate() - i); const t = ymd(d), m = t.slice(0, 7); (hari[m] = hari[m] || []).push(t); }
     Object.entries(hari).forEach(([m, ts]) => (pBy[m] = pBy[m] || []).push({ w, f: ts.length / 7, mula: ts[0], hingga: ts[ts.length - 1] }));

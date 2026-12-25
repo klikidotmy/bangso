@@ -53,7 +53,7 @@ Setiap tab jadi satu senarai dalam app. Baris 1 ialah nama lajur.
 
 `teks` boleh guna `**tebal**` dan token yang diganti dengan angka terkini: `{baru}`, `{carian}`, `{ringkas.<lajur>}`, `{ring.<lajur>}` (tab ringkasan), `{kat10.<KATEGORI>}`, `{median.<KATEGORI>}`, `{gaya.<KOD>.<KATEGORI>}`. Token yang tak dikenali jadi `—`. Ayat yang bukan angka (cth. nama video dalam 10 teratas) tak dikemas kini sendiri: kemas kini baris dan `tarikh` bila analisis berubah.
 
-Data dikemas kini setiap Isnin oleh tugas berjadual Claude yang membaca TikTok Studio dan TikTok Shop melalui iPhone Mirroring.
+Data akaun dikemas kini setiap Isnin oleh tugas berjadual Claude melalui Zernio (`Tools/tiktok-dashboard/zernio_harian.py` dalam repo kerja-claude, prosedur `KEMASKINI.md`). Views, likes, komen, share, profile views, followers dan bilangan video masuk sendiri, lewat lebih kurang 2 hari. Jualan (rewards, GMV, komisen, produk, order) tiada dalam Zernio: isi dari export atau screenshot TikTok Shop.
 
 ### Import export TikTok Studio
 
@@ -63,12 +63,12 @@ Bulanan: prestasi akaun (views, likes, komen, share, profile views, followers, p
 
 ### Kontrak tugas Isnin
 
-1. `mingguan`: tambah satu baris minggu baru, termasuk `video_dipost` (bilangan posting baru di grid sejak minggu lepas).
-2. `akaun`, `ringkasan`, `shop`, `produk`, `video_gmv`, `trafik`, `demografi`, `top_followers`: timpa dengan gambaran terkini.
+1. `mingguan`: tambah satu baris minggu baru (Ahad hingga Sabtu) dari Zernio, termasuk `video_dipost`. Lajur jualan kosong sampai ada data TikTok Shop; minggu tanpa jualan tak dikira dalam RM / video.
+2. `harian`, `akaun` dan followers dalam `ringkasan`: dari Zernio. `shop`, `produk`, `video_gmv`, `trafik`, `demografi`, `top_followers`: timpa hanya bila ada export atau screenshot baru.
 3. `produk_mingguan` dan `video_mingguan`: **tambah** baris minggu baru (salin dari senarai produk dan video GMV 7 hari). Jangan padam minggu lama.
 4. `produk_info`: untuk setiap produk baru dalam produk_mingguan, tambah satu baris dengan kategori dan kata kunci yang padan dengan tajuk cover video produk tu.
 5. `posts`: tambah posting baru di atas (urutan_grid 1 = terbaru, anjakkan yang lain), isi `kategori`, `zaman`, `gaya` dan `tarikh_post`.
-6. `posting_harian`: kira semula 14 hari terakhir dari profil awam @bangsoreview (lihat langkah 3b dalam KEMASKINI.md) dan timpa/tambah baris tarikh tu.
+6. `posting_harian`: dari Zernio. Satu baris setiap tarikh, tanpa baris kosong di tengah; app jumlah semua baris, jadi tarikh berulang dikira dua kali.
 7. Jangan ubah `nota` atau `tetapan` kecuali diminta.
 
 Komisen ikut produk tak direkod; tab Produk tunjuk anggaran (GMV x kadar komisen keseluruhan). Senarai produk dan video GMV ialah senarai teratas TikTok Shop sahaja, jadi "tiada dalam produk teratas" tak sama dengan jualan sifar.
