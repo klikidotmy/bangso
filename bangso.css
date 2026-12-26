@@ -1,12 +1,37 @@
-/* bangso. : tambahan atas tema baki. untuk carta, jadual dan statistik TikTok. */
+/* bangso. : tambahan atas tema baki. untuk carta, jadual dan statistik TikTok.
+   Tema sian (26 Dis 2026): styles.css kekal sama dengan baki. (biru), semua warna bangso. ditukar di sini sahaja.
+   Hijau = naik, merah = turun, amber = amaran; jangan guna untuk hiasan. Sian terang pada butang, pilihan dan link sahaja. */
 :root {
+  --bg: #F4F6F7; --surface-2: #EDF1F2; --line: #DEE5E7; --line-2: #E9EEEF;
+  --text: #0C1E24; --text-2: #3D4D53; --muted: #56666C;
+  --hero: #0E3F4E; --navy: #0B2A34; --ink-fixed: #06252E;
+  --brand: #0A6A84; --brand-fill: #0A6A84; --on-brand: #FFFFFF; --brand-soft: #DFF1F6;
+  --bar: #0A6A84; --bar-soft: #9FD3E2; --on-bar: #FFFFFF;
+  --good: #0A7841; --bad: #C92F34; --warn: #8F5500;
+  --card-edge: rgba(12, 30, 36, .06);
+  --shadow: 0 1px 2px rgba(12, 30, 36, .04), 0 6px 20px -8px rgba(12, 30, 36, .10);
+  --shadow-lg: 0 2px 4px rgba(12, 30, 36, .04), 0 18px 40px -16px rgba(12, 30, 36, .22);
   --yellow: #FFD23F;
-  --violet: #22B8CF; /* dulu ungu; kini biru air supaya ikut tema biru putih */
-  --sky: #5AA9FF;
-  --chart-muted: #C3CAD8;
+  --botol: #5B8CFF; /* kategori Botol dalam carta; mesti jauh dari sian S70 */
+  --chart-muted: #C5CED1;
 }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --chart-muted: #3A4660; } }
-:root[data-theme="dark"] { --chart-muted: #3A4660; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  color-scheme: dark;
+  --bg: #0D1113; --surface: #161B1E; --surface-2: #1E2529; --line: #2A3338; --line-2: #222A2E; --card-bg: #161B1E;
+  --text: #EDF3F5; --text-2: #B7C4C9; --muted: #93A3A9; --navy: #0A0E10; --chart-muted: #39474D;
+  --brand: #7FD8F0; --brand-fill: #7FD8F0; --on-brand: #06252E; --brand-soft: #123039; --bar: #7FD8F0; --bar-soft: #2F6E82; --on-bar: #06252E;
+  --good: #45C987; --bad: #F2696D; --warn: #F2B14C; --card-edge: rgba(255, 255, 255, .06);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3); --shadow-lg: 0 10px 30px rgba(0, 0, 0, .4);
+} }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0D1113; --surface: #161B1E; --surface-2: #1E2529; --line: #2A3338; --line-2: #222A2E; --card-bg: #161B1E;
+  --text: #EDF3F5; --text-2: #B7C4C9; --muted: #93A3A9; --navy: #0A0E10; --chart-muted: #39474D;
+  --brand: #7FD8F0; --brand-fill: #7FD8F0; --on-brand: #06252E; --brand-soft: #123039; --bar: #7FD8F0; --bar-soft: #2F6E82; --on-bar: #06252E;
+  --good: #45C987; --bad: #F2696D; --warn: #F2B14C; --card-edge: rgba(255, 255, 255, .06);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3); --shadow-lg: 0 10px 30px rgba(0, 0, 0, .4);
+}
+.btn:not(.ghost):not(.danger):not(:disabled) { color: var(--on-brand); }
 
 .brand-mark { font-size: 15px; }
 .brand-dot { color: var(--yellow); }
@@ -72,7 +97,8 @@ body.private .chart text.val { filter: blur(6px); }
 .segrow { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 10px; font-size: 12.5px; color: var(--text-2); font-weight: 600; }
 .segbar { display: flex; gap: 2px; height: 26px; border-radius: 8px; overflow: hidden; }
 .segbar i { display: flex; align-items: center; min-width: 0; padding: 0 7px; overflow: hidden; font-style: normal; font-size: 11px; font-weight: 800; color: var(--ink-fixed); white-space: nowrap; }
-.segbar i[style*="var(--bar)"], .segbar i[style*="var(--violet)"], .segbar i[style*="var(--good)"] { color: var(--white); }
+.segbar i[style*="var(--bar)"], .segbar i[style*="var(--good)"] { color: var(--on-bar); }
+.segbar i[style*="var(--bar-soft)"], .segbar i[style*="var(--chart-muted)"] { color: var(--text); }
 .segbar i span { overflow: hidden; text-overflow: clip; }
 body.private .segbar i span { filter: blur(5px); }
 @media (max-width: 719.98px) { .segrow { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
@@ -93,7 +119,7 @@ body.private .segbar i span { filter: blur(5px); }
 .tbl td { padding: 11px 14px; border-top: 1px solid var(--line-2); vertical-align: top; }
 .tbl .n { text-align: right; white-space: nowrap; font-weight: 600; }
 .tbl tr.hl td { font-weight: 800; background: color-mix(in srgb, var(--bar) 6%, transparent); }
-.tbl .low { font-style: italic; color: var(--muted); }
+.tbl .low { font-style: italic; color: var(--text); } /* sampel sedikit: condong; warna penuh supaya jelas atas heatmap */
 .cat { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 
 /* lists */
@@ -131,7 +157,7 @@ body.private .segbar i span { filter: blur(5px); }
 .tip-r span { opacity: .72; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
-.brand-mark, .side-logo .brand-mark { background: var(--brand-fill); color: var(--white); font-size: 17px; font-weight: 800; }
+.brand-mark, .side-logo .brand-mark { background: var(--hero); color: var(--white); font-size: 17px; font-weight: 800; }
 .segbar i span[hidden] { display: none; }
 
 /* affiliate views */
@@ -193,8 +219,8 @@ body.private .segbar i span { filter: blur(5px); }
 
 .seg.subnav { position: sticky; top: calc(var(--safe-t) + 62px); z-index: 15; margin: 2px 0 6px; padding: 4px; border-radius: 16px; background: color-mix(in srgb, var(--surface-2) 88%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid var(--card-edge); }
 .seg.subnav button { padding: 9px 0; border-radius: 12px; }
-/* biru untuk pilihan utama sahaja; suis kecil (tempoh, bulan) guna warna kad */
-.seg.subnav button.on { background: var(--brand); color: var(--white); box-shadow: none; }
+/* sian untuk pilihan utama sahaja; suis kecil (tempoh, bulan) guna warna kad */
+.seg.subnav button.on { background: var(--brand); color: var(--on-brand); box-shadow: none; }
 .seg:not(.subnav) button.on { background: var(--line); box-shadow: none; }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .seg:not(.subnav) button.on { background: var(--white); box-shadow: var(--shadow); } }
 @media (min-width: 960px) { .seg.subnav { top: 76px; max-width: 420px; } }
@@ -203,7 +229,7 @@ body.private .segbar i span { filter: blur(5px); }
 .tbl tr.hl td { background: color-mix(in srgb, var(--bar) 10%, transparent); }
 .row-ico.rank-n { border-radius: 10px; background: color-mix(in srgb, var(--bar) 12%, var(--surface-2)); color: var(--bar); }
 
-/* link: biru tema, bukan ungu 'visited' */
+/* link: warna tema, bukan ungu 'visited' */
 a { color: var(--bar); text-decoration: none; }
 a:visited { color: var(--bar); }
 a.row, a.row:visited { color: inherit; }

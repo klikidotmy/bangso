@@ -1,6 +1,6 @@
 const PREFIX = 'bangso-'; // the three apps share one origin, so only ever touch our own caches
-const CACHE = `${PREFIX}v2.2.0`;
-const SHELL = ['./', 'index.html', 'styles.css', 'bangso.css', 'calcs.js', 'app.js', 'manifest.webmanifest', 'icons/bangso-192.png', 'icons/bangso-512.png', 'icons/bangso-touch-180.png'];
+const CACHE = `${PREFIX}v2.3.0`;
+const SHELL = ['./', 'index.html', 'styles.css', 'bangso.css', 'calcs.js', 'app.js', 'manifest.webmanifest', 'icons/bangso-v2-192.png', 'icons/bangso-v2-512.png', 'icons/bangso-v2-touch-180.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

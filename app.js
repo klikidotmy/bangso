@@ -62,7 +62,7 @@
 
   const KAT = { S70: 'S70 / Proton', KERETA: 'Kereta umum', RUMAH: 'Rumah', GADGET: 'Gadget', BOTOL: 'Botol / tumbler', ALAT: 'Alat & perkakas', DIRI: 'Diri (fesyen, grooming)', BABY: 'Baby', TELEFON: 'Telefon', LAIN: 'Lain-lain', 'LAIN-LAIN': 'Lain-lain' };
   const katLabel = (k) => KAT[k] || k;
-  const KAT_COLOR = { S70: 'var(--bar)', KERETA: 'var(--neg)', RUMAH: 'var(--good)', GADGET: 'var(--amber)', BOTOL: 'var(--violet)' };
+  const KAT_COLOR = { S70: 'var(--bar)', KERETA: 'var(--neg)', RUMAH: 'var(--good)', GADGET: 'var(--amber)', BOTOL: 'var(--botol)' };
   const katColor = (k) => KAT_COLOR[k] || 'var(--chart-muted)';
   const baruLabel = () => (calc('ringkas')[0] || {}).baru_label || 'zaman terkini';
 
