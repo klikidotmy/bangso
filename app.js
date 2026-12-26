@@ -14,13 +14,13 @@
   const hasCfg = () => !!(cfg && cfg.url && cfg.token);
   const validUrl = (u) => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u);
   let store = load(LS.data, null); // { data: {tab: rows}, at: ISO }
-  const ui = Object.assign({ tab: 'home', sub: {}, bulan: '', produkSemua: false, private: false, period: '7d', q: '', kat: '', zaman: '', sort: 'baru', limit: 60 }, load(LS.ui, {}));
+  const ui = Object.assign({ tab: 'home', sub: {}, hari: 30, bulan: '', produkSemua: false, private: false, period: '7d', q: '', kat: '', zaman: '', sort: 'baru', limit: 60 }, load(LS.ui, {}));
   ui.limit = 60;
   let sync = { state: store ? 'ok' : 'idle', msg: '' };
   let memo = {};
   let charts = [];
 
-  const saveUi = () => save(LS.ui, { tab: ui.tab, private: ui.private, period: ui.period, sort: ui.sort });
+  const saveUi = () => save(LS.ui, { tab: ui.tab, private: ui.private, period: ui.period, sort: ui.sort, hari: ui.hari });
   const rows = (id) => {
     if (window.CALCS[id]) return calc(id);
     const d = store && store.data && store.data[id];
@@ -71,6 +71,7 @@
     home: '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
     trend: '<path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/>',
     grid: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
+    sosial: '<circle cx="6" cy="12" r="2.6"/><circle cx="17.6" cy="5.8" r="2.6"/><circle cx="17.6" cy="18.2" r="2.6"/><path d="M8.3 10.8l7-3.8M8.3 13.2l7 3.8"/>',
     bag: '<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
     bolt: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
     list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
@@ -662,12 +663,13 @@
   function settingsView() {
     return `<section class="section first settings">
       <button class="link-btn back" data-go="home">${icon('back')}Kembali</button>
-      ${card('Sambungan', `<p class="muted">Data dibaca dari Google Sheet <b>Bangso TikTok DB</b>. Claude tambah satu minggu baru dalam Sheet tu setiap Isnin.</p>
+      ${card('Sambungan', `<p class="muted">Data dibaca dari Google Sheet <b>Bangso TikTok DB</b>. Claude tambah satu minggu baru dalam Sheet tu setiap Isnin, dan angka tab Sosial setiap malam.</p>
         <div class="kv"><span>Cara baca</span><b>${hasCfg() ? 'Apps Script bertoken' : 'Belum disambung'}</b></div>
         <div class="kv"><span>Sync terakhir</span><b>${esc(store ? masa(store.at) : '—')}</b></div>
         <div class="kv"><span>Data terkini</span><b>${esc(tarikhData() ? pendek(tarikhData()) : '—')}${dataLama() ? ' (lama, semak tugas Isnin)' : ''}</b></div>
         <div class="kv"><span>Minggu direkod</span><b>${esc(full(weeks().length))}</b></div>
         <div class="kv"><span>Data harian akaun</span><b>${esc(julatTab('harian', 'tarikh'))}</b></div>
+        <div class="kv"><span>Data Sosial</span><b>${esc(tarikhSosial() ? pendek(tarikhSosial()) : '—')}${sosialLama() ? ' (lama, semak tugas malam)' : ''}</b></div>
         <div class="kv"><span>Export order affiliate</span><b>${esc(julatTab('order_mingguan', 'tarikh'))}</b></div>
         <div class="kv"><span>Tarikh posting</span><b>${esc(rows('posting_harian').length ? `${full(rows('posting_harian').reduce((t, r) => t + (num(r.video) || 0), 0))} video, ${julatTab('posting_harian', 'tarikh')}` : '—')}</b></div>
         <div class="kv"><span>Posting dalam senarai</span><b>${esc(full(rows('posts').length))}</b></div>
@@ -697,23 +699,103 @@
     </section>`;
   }
 
+  // ---------- sosial ----------
+  // Semua platform dalam satu skrin. Data disediakan oleh tools/sosial.py (tab sosial, sosial_minggu, sosial_post);
+  // platform baru muncul sendiri bila barisnya ada dalam Sheet. Logo dari Simple Icons (CC0).
+  const PLATFORM = {
+    tiktok: ['TikTok', 'M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z'],
+    threads: ['Threads', 'M12.186 24h-.007c-3.581-.024-6.334-1.205-8.184-3.509C2.35 18.44 1.5 15.586 1.472 12.01v-.017c.03-3.579.879-6.43 2.525-8.482C5.845 1.205 8.6.024 12.18 0h.014c2.746.02 5.043.725 6.826 2.098 1.677 1.29 2.858 3.13 3.509 5.467l-2.04.569c-1.104-3.96-3.898-5.984-8.304-6.015-2.91.022-5.11.936-6.54 2.717C4.307 6.504 3.616 8.914 3.589 12c.027 3.086.718 5.496 2.057 7.164 1.43 1.783 3.631 2.698 6.54 2.717 2.623-.02 4.358-.631 5.8-2.045 1.647-1.613 1.618-3.593 1.09-4.798-.31-.71-.873-1.3-1.634-1.75-.192 1.352-.622 2.446-1.284 3.272-.886 1.102-2.14 1.704-3.73 1.79-1.202.065-2.361-.218-3.259-.801-1.063-.689-1.685-1.74-1.752-2.964-.065-1.19.408-2.285 1.33-3.082.88-.76 2.119-1.207 3.583-1.291a13.853 13.853 0 0 1 3.02.142c-.126-.742-.375-1.332-.75-1.757-.513-.586-1.308-.883-2.359-.89h-.029c-.844 0-1.992.232-2.721 1.32L7.734 7.847c.98-1.454 2.568-2.256 4.478-2.256h.044c3.194.02 5.097 1.975 5.287 5.388.108.046.216.094.321.142 1.49.7 2.58 1.761 3.154 3.07.797 1.82.871 4.79-1.548 7.158-1.85 1.81-4.094 2.628-7.277 2.65Zm1.003-11.69c-.242 0-.487.007-.739.021-1.836.103-2.98.946-2.916 2.143.067 1.256 1.452 1.839 2.784 1.767 1.224-.065 2.818-.543 3.086-3.71a10.5 10.5 0 0 0-2.215-.221z'],
+    facebook: ['Facebook', 'M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z'],
+  };
+  const platNama = (p) => (PLATFORM[p] || [p])[0];
+  const logo = (p) => (PLATFORM[p] ? `<svg class="logo" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${PLATFORM[p][1]}"/></svg>` : '');
+  const HARI = [7, 30, 90];
+  const hariSosial = () => (HARI.includes(ui.hari) ? ui.hari : 30);
+  const tarikhSosial = () => rows('sosial').reduce((t, r) => { const d = String(r.dikemaskini).slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(d) && d > t ? d : t; }, '');
+  const sosialLama = () => { const t = tarikhSosial(); return !!t && Date.now() - new Date(t + 'T00:00:00') > 4 * 864e5; };
+  const linkPost = (u) => (/^https:\/\/(www\.)?(tiktok|threads|facebook)\.com\//.test(String(u)) ? String(u) : '');
+  const kali = (v, biasa) => (ok(v) && num(biasa) > 0 ? num(v) / num(biasa) : null);
+  const kaliTeks = (x) => (x >= 10 ? full(x) : (Math.round(x * 10) / 10).toString()) + 'x';
+  const jumlah = (list, k) => list.reduce((t, r) => t + (num(r[k]) || 0), 0);
+
+  function lajurMinggu(p) {
+    const w = rows('sosial_minggu').filter((r) => r.platform === p).sort((a, b) => String(a.minggu_akhir).localeCompare(String(b.minggu_akhir)));
+    if (!w.some((r) => ok(r.views))) return '';
+    const hi = Math.max(1, ...w.map((r) => num(r.views) || 0));
+    const julat = (r) => `${pendek(tolakHari(String(r.minggu_akhir).slice(0, 10), 6))} – ${pendek(r.minggu_akhir)}`;
+    const label = w.filter((r) => ok(r.views)).map((r) => `${julat(r)}: ${kecil(r.views)}`).join(', ');
+    return `<div class="so-graf"><div class="so-bar" role="img" aria-label="${esc(`View ${platNama(p)} setiap minggu. ${label}`)}">${w.map((r, i) => `<span class="${i === w.length - 1 ? 'kini' : ''}" ${tipAttr(julat(r), [['View', ok(r.views) ? full(r.views) : 'tiada rekod'], ['Post', ok(r.post) ? full(r.post) : '—']])}><i style="height:${ok(r.views) ? Math.max(3, Math.round((num(r.views) / hi) * 100)) : 0}%"></i></span>`).join('')}</div><span class="so-kaki">${full(w.length)} minggu</span></div>`;
+  }
+
+  function platformCard(r) {
+    const d = ubahPct(r.views, r.views_sebelum);
+    const awal = tolakHari(String(r.dikemaskini).slice(0, 10), num(r.hari) - 1);
+    const ubah = ok(r.followers_ubah) ? `${esc(signed(r.followers_ubah))}${r.followers_sejak && String(r.followers_sejak) > awal ? ` <span class="so-utuh">sejak ${esc(pendek(r.followers_sejak))}</span>` : ''}` : '';
+    const petak = (l, v, f = '') => `<div><span class="so-pl">${esc(l)}</span><b class="money">${esc(v)}</b>${f ? `<small class="money">${f}</small>` : ''}</div>`;
+    return `<div class="card so-card">
+      <div class="so-top"><div><h3>${logo(r.platform)}${esc(platNama(r.platform))}</h3><p class="so-v"><b class="money">${esc(kecil(r.views))}</b> view</p>${ok(d) ? `<p class="so-banding">${pill(d)} <span class="so-utuh">vs ${esc(full(r.hari))} hari sebelum</span></p>` : ''}</div>${lajurMinggu(r.platform)}</div>
+      <div class="so-petak">${petak('Post', full(r.post))}${petak('Post biasa', full(r.median), 'view')}${petak('Followers', full(r.followers), ubah)}</div>
+    </div>`;
+  }
+
+  function sosialView() {
+    const h = hariSosial();
+    const suis = `<div class="seg subnav" role="group" aria-label="Tempoh">${HARI.map((n) => `<button data-hari="${n}" class="${n === h ? 'on' : ''}" aria-pressed="${n === h}">${n} hari</button>`).join('')}</div>`;
+    const ak = rows('sosial').filter((r) => num(r.hari) === h && ok(r.views)).sort((a, b) => num(b.views) - num(a.views));
+    if (!ak.length) return suis + '<div class="empty" style="margin-top:14px">Data Sosial belum masuk. Ia diisi setiap malam, cuba muat semula esok.</div>';
+    const hingga = tarikhSosial(), awal = tolakHari(hingga, h - 1);
+    const views = jumlah(ak, 'views'), reaksi = jumlah(ak, 'likes') + jumlah(ak, 'komen') + jumlah(ak, 'share');
+    // Banding jumlah hanya bila setiap platform ada rekod penuh untuk tempoh sebelumnya.
+    const d = ak.every((r) => ok(r.views_sebelum)) ? ubahPct(views, jumlah(ak, 'views_sebelum')) : null;
+    const sejak = ak.map((r) => String(r.followers_sejak || '')).filter((t) => t > awal).sort().pop();
+    const kpi = (l, v, s = '') => `<div class="kpi"><span class="kpi-label">${esc(l)}</span><span class="kpi-value money">${esc(v)}</span><span class="kpi-sub">${s}</span></div>`;
+    const hero = `<section class="hero">
+      <div class="hero-top"><div><h2 class="hero-title">${esc(`${pendek(awal)} – ${pendek(hingga)}`)}</h2><p>${esc(ak.map((r) => platNama(r.platform)).join(' + '))}</p></div></div>
+      <div class="hero-main"><span class="kpi-label">View semua platform</span><span class="hero-amt money">${esc(full(views))}</span>${ok(d) ? `<span class="kpi-sub">${pill(d)} vs ${h} hari sebelum</span>` : ''}</div>
+      <div class="kpi-grid">
+        ${kpi('Post', full(jumlah(ak, 'post')))}
+        ${kpi('Like, komen, share', kecil(reaksi), views ? `<span class="money">${esc(pct((reaksi / views) * 100))}</span> daripada view` : '')}
+        ${kpi('Followers', full(jumlah(ak, 'followers')))}
+        ${kpi('Followers baru', signed(jumlah(ak, 'followers_ubah')) || '0', sejak ? `sejak ${esc(pendek(sejak))}` : '')}
+      </div></section>`;
+
+    const biasa = Object.fromEntries(ak.map((r) => [r.platform, r.median]));
+    const post = rows('sosial_post').filter((r) => String(r.tarikh).slice(0, 10) >= awal && biasa[r.platform] !== undefined)
+      .map((r) => ({ ...r, kali: kali(r.views, biasa[r.platform]) })).filter((r) => r.kali !== null).sort((a, b) => b.kali - a.kali);
+    const baris = (r, tajuk) => {
+      const u = linkPost(r.link), isi = `<span class="row-ico so-ico">${logo(r.platform)}</span><span class="row-main"><span class="t">${esc(tajuk || r.tajuk)}</span><span class="s"><span>${tajuk ? '' : `${esc(platNama(r.platform))}, `}${esc(pendek(r.tarikh))}, <span class="money">${esc(kecil(r.views))}</span> view</span></span></span><span class="row-amt"><span class="money">${esc(kaliTeks(r.kali))}</span><small>post biasa</small></span>`;
+      return u ? `<a class="row" href="${esc(u)}" target="_blank" rel="noopener">${isi}</a>` : `<div class="row">${isi}</div>`;
+    };
+    const topik = {};
+    post.filter((r) => r.topik && r.kali >= 3).forEach((r) => { (topik[r.topik] = topik[r.topik] || []).push(r); });
+    const menang = Object.values(topik).filter((g) => new Set(g.map((r) => r.platform)).size > 1);
+    const menangSec = menang.length ? section('Menang lebih satu platform', 'Topik sama yang dapat 3 kali post biasa atau lebih di setiap platform. Calon untuk disambung.', `<div class="grid-2">${menang.map((g) => `<div class="card flush so-topik"><h3>${esc(g[0].tajuk)}</h3>${g.map((r) => baris(r, platNama(r.platform))).join('')}</div>`).join('')}</div>`) : '';
+    const atas = post.slice(0, 6);
+    const atasSec = atas.length ? section('Post terbaik', 'Dibanding dengan post biasa di platform yang sama, sebab saiz akaun tak sama.', `<div class="list so-atas">${atas.map((r) => baris(r)).join('')}</div>`) : '';
+    const separa = ak.filter((r) => String(r.mula) > awal).map((r) => `${platNama(r.platform)} direkod sejak ${pendek(r.mula)}`);
+    const nota = `<p class="so-nota">View dikira ikut post yang keluar dalam tempoh ni, jadi post beberapa hari lepas belum habis naik. Post biasa ialah median.${separa.length ? ` ${esc(separa.join(', '))}.` : ''}</p>`;
+    const lama = sosialLama() ? `<div class="note-box so-lama">Data berhenti pada ${esc(pendek(hingga))}. Semak tugas malam di Mac mini.</div>` : '';
+    return suis + hero + lama + section('Setiap platform', '', `<div class="grid-2">${ak.map(platformCard).join('')}</div>`) + menangSec + atasSec + nota;
+  }
+
   // ---------- render ----------
-  const TITLES = { home: 'Ringkasan', jualan: 'Jualan', kandungan: 'Kandungan', settings: 'Settings' };
+  const TITLES = { home: 'Ringkasan', jualan: 'Jualan', kandungan: 'Kandungan', sosial: 'Sosial', settings: 'Settings' };
   // Tab lama (sebelum digabung) dipetakan ke tab baru.
   const LAMA = { buat: ['jualan', 'produk'], produk: ['jualan', 'produk'], trend: ['home'], analisis: ['kandungan', 'analisis'], posts: ['kandungan', 'posting'] };
-  const VIEWS = { home: homeView, jualan: jualanView, kandungan: kandunganView, settings: settingsView };
+  const VIEWS = { home: homeView, jualan: jualanView, kandungan: kandunganView, sosial: sosialView, settings: settingsView };
   const app = $('#app'), view = $('#view');
 
   function paintSync() {
     const el = $('#syncState');
     const t = calc('terkini')[0];
     const cls = sync.state === 'error' ? 'error' : sync.state === 'loading' ? 'pending' : '';
-    const td = store ? tarikhData() : '', lama = sync.state === 'ok' && dataLama();
+    const so = store && ui.tab === 'sosial' ? tarikhSosial() : ''; // tab Sosial ada tarikh datanya sendiri
+    const td = so || (store ? tarikhData() : ''), lama = sync.state === 'ok' && (so ? sosialLama() : dataLama());
     // Topbar phone sempit: tunjuk satu perkara sahaja, biasanya tarikh data.
     const ringkas = sync.state === 'loading' ? 'Memuatkan' : sync.state === 'error' ? (navigator.onLine ? 'Gagal muat' : 'Offline') : td ? `Data ${pendek(td)}` : '';
-    const txt = sync.state === 'loading' ? 'Memuatkan...' : sync.state === 'error' ? `${sync.msg || 'Gagal muat'}, data ${store ? masa(store.at) : 'tiada'}` : store ? `Dikemas kini ${jam(store.at)}${t && t.dibaca_label ? ` · data ${t.dibaca_label}` : ''}` : '';
+    const txt = sync.state === 'loading' ? 'Memuatkan...' : sync.state === 'error' ? `${sync.msg || 'Gagal muat'}, data ${store ? masa(store.at) : 'tiada'}` : store ? `Dikemas kini ${jam(store.at)}${so ? ` · data ${pendek(so)}` : t && t.dibaca_label ? ` · data ${t.dibaca_label}` : ''}` : '';
     el.className = 'sync-state ' + (lama ? 'pending' : cls);
-    el.title = lama ? `Data dalam Sheet berhenti pada ${pendek(td)}. Semak tugas Isnin.` : txt;
+    el.title = lama ? `Data dalam Sheet berhenti pada ${pendek(td)}. Semak tugas ${so ? 'malam' : 'Isnin'}.` : txt;
     el.innerHTML = txt ? `<i class="dot"></i><span class="penuh">${esc(txt)}</span><span class="pendek">${esc(ringkas)}</span>` : '';
     $('#sideFoot').textContent = store ? `Sync ${masa(store.at)}` : '';
   }
@@ -763,6 +845,8 @@
     if (go) { ui.tab = go.dataset.go; saveUi(); render(); window.scrollTo(0, 0); return; }
     const ps = e.target.closest('[data-produk-semua]');
     if (ps) { ui.produkSemua = ps.dataset.produkSemua === '1'; render(); return; }
+    const hr = e.target.closest('[data-hari]');
+    if (hr) { ui.hari = Number(hr.dataset.hari); saveUi(); render(); return; }
     const per = e.target.closest('[data-period]');
     if (per) { ui.period = per.dataset.period; saveUi(); render(); return; }
     if (e.target.closest('[data-more]')) { ui.limit += 100; $('#postsList').innerHTML = postsList(); return; }

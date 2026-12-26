@@ -167,7 +167,7 @@ body.private .segbar i span { filter: blur(5px); }
 .kpi-value small { font-size: .6em; font-weight: 600; opacity: .7; }
 .hero h2.money { font-size: clamp(28px, 9vw, 40px); }
 .tbl .sub { font-size: 11.5px; color: var(--muted); }
-.row.stop .row-amt { color: var(--neg); }
+.row.stop .row-amt { color: var(--bad); }
 .row .s b { color: var(--text); font-weight: 700; }
 .mode-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 14px; }
 .mode-bar .seg { margin: 0; }
@@ -269,3 +269,30 @@ a.row, a.row:visited { color: inherit; }
   .on-hero .hero { background: none; border-radius: 0; padding: 8px 0 0; }
   .on-hero .hero::before { --art-y: var(--safe-t); inset: calc(-1 * (var(--safe-t) + 90px)) -16px 76px; border-radius: 0 0 50% 50% / 0 0 26px 26px; background-position: right -82px top calc(var(--art-y) - 122px), 0 0; }
 }
+
+/* ---------- Sosial ---------- */
+.tabbar { grid-template-columns: repeat(4, 1fr); }
+.logo { width: 17px; height: 17px; flex: none; }
+.so-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.so-top > div:first-child { min-width: 0; }
+.so-card h3 { display: flex; align-items: center; gap: 8px; }
+.so-v { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.so-v b { font-size: 28px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; color: var(--text); }
+.so-banding { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+.so-graf { flex: none; width: min(44%, 176px); }
+.so-bar { display: flex; height: 64px; }
+.so-bar span { flex: 1; display: flex; align-items: flex-end; padding: 0 1.5px; }
+.so-bar i { display: block; width: 100%; border-radius: 3px 3px 0 0; background: var(--bar-soft); }
+.so-bar .kini i { background: var(--bar); }
+.so-kaki { display: block; margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--muted); text-align: right; }
+.so-petak { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line-2); }
+.so-petak > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.so-pl, .so-petak small { font-size: 11.5px; color: var(--muted); }
+.so-petak b { font-size: 16px; font-weight: 800; }
+.so-ico { color: var(--text); }
+.so-topik h3 { padding: 14px 16px 4px; font-size: 14.5px; line-height: 1.35; }
+.so-topik .row { padding-top: 10px; padding-bottom: 10px; }
+.so-nota { margin: 16px 2px 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.so-lama { margin-top: 12px; background: var(--warn-bg); color: var(--warn); }
+.so-utuh { white-space: nowrap; }
+.so-atas .row-main .t { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.35; }

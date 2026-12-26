@@ -42,6 +42,9 @@ Setiap tab jadi satu senarai dalam app. Baris 1 ialah nama lajur.
 | order_mingguan | Dari export **Affiliate orders** TikTok Shop (skrip `tools/order_affiliate.py`). Satu baris setiap video x produk x tempoh: `tarikh` (hari akhir minggu Isnin–Ahad, dipotong di hujung bulan), `video_id`, `product_id` (berawalan `id:`), `order`, `unit`, `gmv_rm`, `komisen_rm` (settle), `menunggu_rm` (anggaran Pending), `hilang_rm` (anggaran batal/refund), `order_hilang`, `order_shop_ads`, `komisen_shop_ads_rm`. Bulan dalam export baru menggantikan bulan sama |
 | order_produk | `product_id`, `produk`, `kedai`, `kadar` untuk setiap produk dalam order_mingguan. Tambah produk baru, timpa yang sama |
 | posting_harian | `tarikh`, `video` (bilangan posting hari tu, waktu Malaysia). Dikira dari ID video di profil @bangsoreview (`id >> 32` = saat Unix). Video bulanan dan RM / video ikut tab ni bila ada. Timpa tarikh yang sama, tambah tarikh baru |
+| sosial | Satu baris setiap platform x tempoh (7, 30, 90 hari): `platform`, `hari`, `post`, `views`, `likes`, `komen`, `share`, `median` (view post biasa), `views_sebelum` dan `post_sebelum` (tempoh sebelumnya, kosong bila tak adil dibanding), `followers`, `followers_ubah`, `followers_sejak`, `mula` (post paling awal direkod), `dikemaskini`. Timpa penuh |
+| sosial_minggu | `platform`, `minggu_akhir`, `views`, `post` untuk 8 blok 7 hari terakhir. Timpa penuh |
+| sosial_post | Post teratas setiap platform: `platform`, `tarikh`, `views`, `likes`, `komen`, `share`, `tajuk`, `link`, `topik` (kod sama = topik sama yang menang di lebih satu platform). Sentiasa 51 baris termasuk kepala, baris lebih dikosongkan. Timpa penuh |
 | nota | Kesimpulan dan langkah seterusnya di skrin Ringkasan: `bahagian` (kesimpulan / langkah), `urutan`, `teks`, `tarikh` |
 
 ### Peraturan zaman dan kategori
@@ -54,6 +57,16 @@ Setiap tab jadi satu senarai dalam app. Baris 1 ialah nama lajur.
 `teks` boleh guna `**tebal**` dan token yang diganti dengan angka terkini: `{baru}`, `{carian}`, `{ringkas.<lajur>}`, `{ring.<lajur>}` (tab ringkasan), `{kat10.<KATEGORI>}`, `{median.<KATEGORI>}`, `{gaya.<KOD>.<KATEGORI>}`. Token yang tak dikenali jadi `—`. Ayat yang bukan angka (cth. nama video dalam 10 teratas) tak dikemas kini sendiri: kemas kini baris dan `tarikh` bila analisis berubah.
 
 Data akaun dikemas kini setiap Isnin oleh tugas berjadual Claude melalui Zernio (`Tools/tiktok-dashboard/zernio_harian.py` dalam repo kerja-claude, prosedur `KEMASKINI.md`). Views, likes, komen, share, profile views, followers dan bilangan video masuk sendiri, lewat lebih kurang 2 hari. Jualan (rewards, GMV, komisen, produk, order) tiada dalam Zernio: isi dari export atau screenshot TikTok Shop.
+
+### Tab Sosial (setiap malam)
+
+`python3 tools/sosial.py --out tulis.json` baca TikTok dan Threads dari Zernio (baca sahaja) dan sediakan tiga julat. Tulis setiap julat ke Sheet dengan `update_values`, tepat seperti dalam fail. Tugas berjadual `bangso-sosial` buat ni setiap malam. Kalau skrip keluar `BERHENTI`, jangan tulis apa-apa; app tunjuk tarikh data terakhir dan beri amaran selepas 4 hari.
+
+- View dikira ikut **post yang keluar dalam tempoh tu**, bukan view akaun sehari macam tab Ringkasan. Jadi angka dua tab ni memang tak sama.
+- Zernio buang rekod video lama bila video baru masuk, walaupun video masih ada di TikTok. Skrip simpan arkib 120 hari di `Tools/tiktok-dashboard/data/sosial_arkib.json` (repo kerja) dan semak halaman awam video yang hilang; hanya yang TikTok kata dipadam (kod 10204) dibuang. Jangan guna oembed untuk semakan ni: ia jawab 200 walaupun untuk ID yang tak wujud.
+- Post tanpa teks dan 0 view (repost atau dipadam di Threads) tak dikira.
+- "Menang" = 3 kali post biasa atau lebih. Topik sama dipadan ikut perkataan dalam caption, jarak paling jauh 14 hari.
+- Platform baru (contoh Facebook) muncul sendiri dalam app bila barisnya ada dalam tiga tab ni dengan `platform` = `facebook`.
 
 ### Import export TikTok Studio
 
