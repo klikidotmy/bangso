@@ -5,6 +5,7 @@
   --bg: #F4F6F7; --surface-2: #EDF1F2; --line: #DEE5E7; --line-2: #E9EEEF;
   --text: #0C1E24; --text-2: #3D4D53; --muted: #56666C;
   --hero: #0E3F4E; --navy: #0B2A34; --ink-fixed: #06252E;
+  --hero-top: #0A6A84; --hero-grad: linear-gradient(195deg, var(--hero-top) 0%, #0C5266 60%, #0E3F4E 100%); --hero-panel: #0A2C37;
   --brand: #0A6A84; --brand-fill: #0A6A84; --on-brand: #FFFFFF; --brand-soft: #DFF1F6;
   --bar: #0A6A84; --bar-soft: #9FD3E2; --on-bar: #FFFFFF;
   --good: #0A7841; --bad: #C92F34; --warn: #8F5500;
@@ -22,6 +23,7 @@
   --brand: #7FD8F0; --brand-fill: #7FD8F0; --on-brand: #06252E; --brand-soft: #123039; --bar: #7FD8F0; --bar-soft: #2F6E82; --on-bar: #06252E;
   --good: #45C987; --bad: #F2696D; --warn: #F2B14C; --card-edge: rgba(255, 255, 255, .06);
   --shadow: 0 1px 2px rgba(0, 0, 0, .3); --shadow-lg: 0 10px 30px rgba(0, 0, 0, .4);
+  --hero-top: #0B5C73; --hero-grad: linear-gradient(195deg, var(--hero-top) 0%, #0C4657 60%, #0C3542 100%); --hero-panel: #0A242D;
 } }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -30,6 +32,7 @@
   --brand: #7FD8F0; --brand-fill: #7FD8F0; --on-brand: #06252E; --brand-soft: #123039; --bar: #7FD8F0; --bar-soft: #2F6E82; --on-bar: #06252E;
   --good: #45C987; --bad: #F2696D; --warn: #F2B14C; --card-edge: rgba(255, 255, 255, .06);
   --shadow: 0 1px 2px rgba(0, 0, 0, .3); --shadow-lg: 0 10px 30px rgba(0, 0, 0, .4);
+  --hero-top: #0B5C73; --hero-grad: linear-gradient(195deg, var(--hero-top) 0%, #0C4657 60%, #0C3542 100%); --hero-panel: #0A242D;
 }
 .btn:not(.ghost):not(.danger):not(:disabled) { color: var(--on-brand); }
 
@@ -177,7 +180,6 @@ body.private .segbar i span { filter: blur(5px); }
 .hero-title { font-size: clamp(20px, 6vw, 26px); font-weight: 800; letter-spacing: -.02em; }
 .hero-main { display: grid; gap: 4px; margin: 14px 0 14px; }
 .hero-amt { font-size: clamp(30px, 10vw, 44px); font-weight: 800; letter-spacing: -.03em; line-height: 1.05; }
-.hero-main .kpi-label { opacity: .78; }
 .live-chip.running i { background: var(--amber, #F5A524) !important; }
 .topbar-title { flex: 1 1 auto; }
 .topbar-title > div { min-width: 0; }
@@ -241,3 +243,29 @@ a.row, a.row:visited { color: inherit; }
 .chart .pt.cur { fill: var(--bar); }
 .chart .pt { fill: var(--bar-soft, var(--bar)); }
 .chip .pill { margin-left: 4px; }
+
+/* ---------- header bercorak ----------
+   corak.svg = bentuk play dari logo bangso. yang berkembang keluar. Dalam phone, Ringkasan bermula dengan sian dari atas skrin
+   sampai ke tepi melengkung, dan angka kecil duduk dalam panel gelap yang bertindih. Skrin lebar: corak kekal dalam kad. */
+.hero { isolation: isolate; overflow: visible; }
+.hero::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: url('corak.svg') right -82px top calc(var(--art-y, 0px) - 196px) / 600px 700px no-repeat, var(--hero-grad); }
+.hero:not(:has(.hero-main))::before { background-position: right -52px top -138px, 0 0; background-size: 360px 420px, auto; } /* kad pendek: corak kecil, play di atas panel */
+.hero .kpi-grid { background: var(--hero-panel); border-radius: 16px; padding: 14px 16px; }
+.hero .kpi { border-top: 0; padding: 0; }
+.hero p, .hero .eyebrow, .hero .kpi-label, .hero-main .kpi-sub { color: rgba(255, 255, 255, .92); }
+.hero .kpi-sub { color: rgba(255, 255, 255, .8); }
+.hero .live-chip, .hero-main .pill { background: rgba(4, 28, 36, .45); }
+@media (max-width: 959.98px) {
+  .on-hero .topbar { background: transparent; border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--white); }
+  .scrolled .on-hero .topbar { background: var(--hero-top); }
+  .on-hero .topbar :is(.sync-state, .icon-btn) { color: rgba(255, 255, 255, .92); }
+  .on-hero .topbar .month-select.top { color: var(--white); background-color: rgba(4, 28, 36, .45); border-color: transparent; }
+  .on-hero .topbar .month-select.top option { color: var(--text); background: var(--surface); }
+  .on-hero .topbar .icon-btn:active { background: var(--glass-16); }
+  .on-hero .topbar :focus-visible { outline-color: var(--white); }
+  .on-hero .sync-state .dot { background: #5BE39A; }
+  .on-hero .sync-state.pending .dot { background: #FFC861; }
+  .on-hero .sync-state.error .dot { background: var(--bad); box-shadow: 0 0 0 2px var(--white); }
+  .on-hero .hero { background: none; border-radius: 0; padding: 8px 0 0; }
+  .on-hero .hero::before { --art-y: var(--safe-t); inset: calc(-1 * (var(--safe-t) + 90px)) -16px 76px; border-radius: 0 0 50% 50% / 0 0 26px 26px; background-position: right -82px top calc(var(--art-y) - 122px), 0 0; }
+}

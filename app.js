@@ -726,6 +726,7 @@
     $('#refreshBtn').innerHTML = icon('refresh');
     if (!store) {
       app.classList.add('setup-mode');
+      app.classList.remove('on-hero');
       $('#pageTitle').textContent = 'bangso.';
       view.innerHTML = setupView();
       paintSync();
@@ -736,6 +737,7 @@
     if (!VIEWS[ui.tab]) ui.tab = 'home';
     $$('.tab[data-tab]').forEach((b) => { const on = b.dataset.tab === ui.tab; b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     $('#pageTitle').textContent = TITLES[ui.tab];
+    app.classList.toggle('on-hero', ui.tab === 'home'); // Ringkasan bermula dengan header sian
     const sel = $('#topMonth'), ms = months();
     sel.hidden = !(ms.length && (ui.tab === 'home' || (ui.tab === 'jualan' && subOf('jualan') === 'produk' && !ui.produkSemua)));
     if (!sel.hidden) { const cur = bulanDipilih(ms); sel.innerHTML = ms.slice().reverse().map((x) => `<option value="${esc(x.bulan)}" ${x.bulan === cur.bulan ? 'selected' : ''}>${esc(`${BULAN[+x.bulan.slice(5) - 1]} ${x.bulan.slice(0, 4)}`)}</option>`).join(''); }
@@ -826,6 +828,10 @@
   document.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; showTip(e); });
   document.addEventListener('pointerleave', hideTip);
   document.addEventListener('scroll', hideTip, { passive: true, capture: true });
+  // Header telus di atas sian; jadi warna penuh sebaik skrin ditatal supaya tajuk tak bertindih dengan angka.
+  const pepejal = () => document.documentElement.classList.toggle('scrolled', window.scrollY > 6);
+  window.addEventListener('scroll', pepejal, { passive: true });
+  pepejal();
   document.addEventListener('visibilitychange', hideTip);
   // App yang dibuka semula dari latar belakang ambil angka baru kalau yang ada dah lebih 30 minit.
   document.addEventListener('visibilitychange', () => {
