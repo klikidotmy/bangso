@@ -1,4 +1,5 @@
-const CACHE = 'bangso-v2.1.6';
+const PREFIX = 'bangso-'; // the three apps share one origin, so only ever touch our own caches
+const CACHE = `${PREFIX}v2.2.0`;
 const SHELL = ['./', 'index.html', 'styles.css', 'bangso.css', 'calcs.js', 'app.js', 'manifest.webmanifest', 'icons/bangso-192.png', 'icons/bangso-512.png', 'icons/bangso-touch-180.png'];
 
 self.addEventListener('install', (e) => {
@@ -6,8 +7,15 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
+
+// Keep good responses only; an error page must not replace the working copy. Cross-origin images come back opaque.
+function keep(req, res) {
+  if (!res.ok && res.type !== 'opaque') return;
+  const copy = res.clone();
+  caches.open(CACHE).then((c) => c.put(req, copy));
+}
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
@@ -16,8 +24,7 @@ self.addEventListener('fetch', (e) => {
   if (url.hostname.endsWith('script.google.com') || url.hostname.endsWith('googleusercontent.com')) return;
   if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
     e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-      const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put(req, copy));
+      keep(req, res);
       return res;
     })));
     return;
@@ -28,9 +35,8 @@ self.addEventListener('fetch', (e) => {
     // page load into the cached shell; fetch navigations by URL instead.
     const fresh = req.mode === 'navigate' ? fetch(url.href, { cache: 'no-cache' }) : fetch(req, { cache: 'no-cache' });
     e.respondWith(fresh.then((res) => {
-      const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put(req, copy));
+      keep(req, res);
       return res;
-    }).catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match('index.html'))));
+    }).catch(() => caches.open(CACHE).then((c) => c.match(req, { ignoreSearch: true })).then((hit) => hit || caches.open(CACHE).then((c) => c.match('index.html')))));
   }
 });

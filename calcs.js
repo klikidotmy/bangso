@@ -177,7 +177,7 @@ dash.calc('terkini', {
     const ada = p && num(r.followers) !== null && num(p.followers) !== null;
     return [{
       ...r,
-      dibaca_label: tarikh(r.dibaca),
+      dibaca_label: /^\d{4}-\d{2}-\d{2}/.test(String(r.dibaca)) ? tarikh(String(r.dibaca).slice(0, 10)) : '', // baris tanpa tarikh: jangan tunjuk 'undefined'
       minggu_direkod: rows.length,
       followers_ubah: ada ? num(r.followers) - num(p.followers) : null,
       followers_nota: ada ? 'sejak minggu lepas' : 'minggu pertama direkod',

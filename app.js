@@ -97,7 +97,10 @@
     if (!hasCfg()) throw new Error('Peranti ni belum disambung');
     return viaToken();
   }
+  let cubaAkhir = 0;
   async function refresh(quiet) {
+    if (quiet && sync.state === 'loading') return;
+    cubaAkhir = Date.now();
     sync = { state: 'loading', msg: '' };
     paintSync();
     try {
@@ -297,6 +300,19 @@
   const jam = (iso) => { const d = new Date(iso); if (isNaN(d)) return ''; const h = d.getHours(), mm = String(d.getMinutes()).padStart(2, '0'); return `${h % 12 || 12}:${mm} ${h < 12 ? 'PG' : 'PTG'}`; };
   // Bulan dipilih: ui.bulan ('YYYY-MM'), atau bulan terkini bila kosong / tiada dalam data.
   const bulanDipilih = (ms) => (ms.find((x) => x.bulan === ui.bulan) || ms[ms.length - 1] || null);
+  // Tarikh data paling baru dalam Sheet. Tugas mingguan jalan setiap Isnin, jadi lebih 9 hari bermakna ada yang tersangkut.
+  const tarikhData = () => [['harian', 'tarikh'], ['order_mingguan', 'tarikh'], ['mingguan', 'minggu_akhir']].reduce((t, [tab, f]) => rows(tab).reduce((x, r) => { const d = String(r[f]).slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(d) && d > x ? d : x; }, t), '');
+  const dataLama = () => { const t = tarikhData(); return !!t && Date.now() - new Date(t + 'T00:00:00') > 10 * 864e5; };
+  // Anggaran sebulan penuh untuk bulan semasa: rentak sehari setakat ni × bilangan hari dalam bulan.
+  // Bulan export order kira sekali komisen yang menunggu settle, sebab order baru memang belum sempat settle.
+  function anggaranBulan(x, ob) {
+    const kini = new Date(), h = x.jualan_mula ? beza(x.jualan_mula, x.jualan_hingga) : 0, order = x.sumber_jualan === 'order';
+    if (x.lengkap || x.bulan !== `${kini.getFullYear()}-${String(kini.getMonth() + 1).padStart(2, '0')}`) return null;
+    if (!ok(x.pendapatan_rm) || x.jualan_mula !== x.bulan + '-01' || h < 7 || h >= x.hari_bulan) return null;
+    if (!order && Math.round(x.jualan_minggu * 7) !== h) return null; // ada minggu tak direkod di tengah
+    const asas = num(x.pendapatan_rm) + (order && ob && ok(ob.menunggu_rm) ? num(ob.menunggu_rm) : 0);
+    return { rm: (asas / h) * x.hari_bulan, nota: `${order ? 'settle + menunggu, ' : ''}ikut rentak ${h} hari` };
+  }
   const ubahPct = (a, b) => (ok(a) && ok(b) && num(b) !== 0 ? ((num(a) - num(b)) / Math.abs(num(b))) * 100 : null);
 
   // ---------- nota ----------
@@ -339,7 +355,9 @@
         ${kpi('Video dipost', kecil(cur.video_dipost), vsPrev('video_dipost', hariVideo))}
         ${kpi('Komisen / video', ok(cur.rm_per_video) ? rm2(cur.rm_per_video) : '—')}
       </div></section>`;
-    const tiles = obCur ? `<div class="stat-grid tiles">${pakaiOrder ? '' : stat('Komisen settle', rm2(obCur.komisen_rm), 'export order')}${stat('Menunggu settle', rm2(obCur.menunggu_rm))}${stat('Batal / refund', rm2(obCur.hilang_rm), `${esc(pct(obCur.pct_batal))} order`)}</div>` : '';
+    const agak = anggaranBulan(cur, obCur);
+    const petak = (obCur ? `${pakaiOrder ? '' : stat('Komisen settle', rm2(obCur.komisen_rm), 'export order')}${stat('Menunggu settle', rm2(obCur.menunggu_rm))}${stat('Batal / refund', rm2(obCur.hilang_rm), `${esc(pct(obCur.pct_batal))} order`)}` : '') + (agak ? stat('Anggaran sebulan penuh', 'RM' + full(agak.rm), esc(agak.nota)) : '');
+    const tiles = petak ? `<div class="stat-grid tiles">${petak}</div>` : '';
     const chip = (l, v, f, extra = '') => (ok(v) ? `<span class="chip"><b class="money">${esc(f(v))}</b>${esc(l)}${extra}</span>` : '');
     const akaun = `<div class="chips">${chip('views', cur.views, kecil, ubahBulan(cur, prev, 'views', hariAkaun) != null ? ' ' + pill(ubahBulan(cur, prev, 'views', hariAkaun)) : '')}${chip('followers', cur.followers, kecil, ok(netF) ? ' ' + pill(netF, signed) : '')}${chip('likes', cur.likes, kecil)}${chip('komen', cur.komen, kecil)}${chip('share', cur.share, kecil)}${chip('profile views', cur.profile_views, kecil)}${chip('penonton/hari', cur.penonton_sehari, kecil)}${chip('jumlah posting', rows('posts').length || null, kecil)}</div>`;
     const dIn = rows('harian').filter((d) => String(d.tarikh).slice(0, 7) === cur.bulan).sort((a, b) => String(a.tarikh).localeCompare(String(b.tarikh))).map((d) => ({ ...d, minggu_akhir: d.tarikh, julat: pendek(d.tarikh), label: String(Number(String(d.tarikh).slice(8))) }));
@@ -647,6 +665,7 @@
       ${card('Sambungan', `<p class="muted">Data dibaca dari Google Sheet <b>Bangso TikTok DB</b>. Claude tambah satu minggu baru dalam Sheet tu setiap Isnin.</p>
         <div class="kv"><span>Cara baca</span><b>${hasCfg() ? 'Apps Script bertoken' : 'Belum disambung'}</b></div>
         <div class="kv"><span>Sync terakhir</span><b>${esc(store ? masa(store.at) : '—')}</b></div>
+        <div class="kv"><span>Data terkini</span><b>${esc(tarikhData() ? pendek(tarikhData()) : '—')}${dataLama() ? ' (lama, semak tugas Isnin)' : ''}</b></div>
         <div class="kv"><span>Minggu direkod</span><b>${esc(full(weeks().length))}</b></div>
         <div class="kv"><span>Data harian akaun</span><b>${esc(julatTab('harian', 'tarikh'))}</b></div>
         <div class="kv"><span>Export order affiliate</span><b>${esc(julatTab('order_mingguan', 'tarikh'))}</b></div>
@@ -689,9 +708,13 @@
     const el = $('#syncState');
     const t = calc('terkini')[0];
     const cls = sync.state === 'error' ? 'error' : sync.state === 'loading' ? 'pending' : '';
+    const td = store ? tarikhData() : '', lama = sync.state === 'ok' && dataLama();
+    // Topbar phone sempit: tunjuk satu perkara sahaja, biasanya tarikh data.
+    const ringkas = sync.state === 'loading' ? 'Memuatkan' : sync.state === 'error' ? (navigator.onLine ? 'Gagal muat' : 'Offline') : td ? `Data ${pendek(td)}` : '';
     const txt = sync.state === 'loading' ? 'Memuatkan...' : sync.state === 'error' ? `${sync.msg || 'Gagal muat'}, data ${store ? masa(store.at) : 'tiada'}` : store ? `Dikemas kini ${jam(store.at)}${t && t.dibaca_label ? ` · data ${t.dibaca_label}` : ''}` : '';
-    el.className = 'sync-state ' + cls;
-    el.innerHTML = txt ? `<i class="dot"></i>${esc(txt)}` : '';
+    el.className = 'sync-state ' + (lama ? 'pending' : cls);
+    el.title = lama ? `Data dalam Sheet berhenti pada ${pendek(td)}. Semak tugas Isnin.` : txt;
+    el.innerHTML = txt ? `<i class="dot"></i><span class="penuh">${esc(txt)}</span><span class="pendek">${esc(ringkas)}</span>` : '';
     $('#sideFoot').textContent = store ? `Sync ${masa(store.at)}` : '';
   }
 
@@ -715,7 +738,7 @@
     $('#pageTitle').textContent = TITLES[ui.tab];
     const sel = $('#topMonth'), ms = months();
     sel.hidden = !(ms.length && (ui.tab === 'home' || (ui.tab === 'jualan' && subOf('jualan') === 'produk' && !ui.produkSemua)));
-    if (!sel.hidden) { const cur = bulanDipilih(ms); sel.innerHTML = ms.slice().reverse().map((x) => `<option value="${esc(x.bulan)}" ${x.bulan === cur.bulan ? 'selected' : ''}>${esc(x.julat)}</option>`).join(''); }
+    if (!sel.hidden) { const cur = bulanDipilih(ms); sel.innerHTML = ms.slice().reverse().map((x) => `<option value="${esc(x.bulan)}" ${x.bulan === cur.bulan ? 'selected' : ''}>${esc(`${BULAN[+x.bulan.slice(5) - 1]} ${x.bulan.slice(0, 4)}`)}</option>`).join(''); }
     charts = [];
     view.innerHTML = VIEWS[ui.tab]();
     drawCharts();
@@ -804,6 +827,10 @@
   document.addEventListener('pointerleave', hideTip);
   document.addEventListener('scroll', hideTip, { passive: true, capture: true });
   document.addEventListener('visibilitychange', hideTip);
+  // App yang dibuka semula dari latar belakang ambil angka baru kalau yang ada dah lebih 30 minit.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && store && hasCfg() && navigator.onLine && ui.tab !== 'settings' && Date.now() - cubaAkhir > 30 * 6e4) refresh(true);
+  });
 
   let lastW = window.innerWidth, rt = 0;
   window.addEventListener('resize', () => {
